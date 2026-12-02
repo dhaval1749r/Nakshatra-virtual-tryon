@@ -3,8 +3,10 @@
    api   = base URL of the FastAPI backend (backend/main.py or felo_server.py), for example "https://your-server.example.com".
    If neither can be reached, the page shows a quick preview made on the customer's device instead. */
 window.NAKSHATRA_TRYON = {
-  space: "dhaval1749r/nakshatra-ai-tryon",
+  space: "",   // Hugging Face is switched off; use geminiKey below instead
   api: "",
+  geminiKey: "",            // paste a free Google Gemini API key here (aistudio.google.com/apikey), then restrict it to this website's address
+  geminiModel: "gemini-2.5-flash-image",
   useAI: true   // true = try the free AI service first (real fitting, shadow and light), and fall back to the on-device placement if it is busy or not reachable. false = on-device placement only.
 };
 

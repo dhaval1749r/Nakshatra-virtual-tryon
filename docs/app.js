@@ -564,9 +564,32 @@
       }; im.onerror = function () { rej(new Error('piece photo')); }; im.src = (catItem[id] || {}).img;
     });
   }
+  /* Google Gemini image editing, called straight from the browser (free tier). Key lives in config.js: restrict it to this website's address in Google AI Studio. */
+  var GEM_PLACE = {
+    ring: 'Put the exact ring from IMAGE 2 on the ring finger of the hand in IMAGE 1 (use the most clearly visible finger if the ring finger is hidden). The band must wrap fully around the finger in correct perspective, with the stone or setting on top, sized to the real finger width.',
+    earrings: 'Put the exact earrings from IMAGE 2 on the visible earlobes of the person in IMAGE 1, respecting ear anatomy, hair and scale.',
+    bracelet: 'Put the exact bracelet or kada from IMAGE 2 around the wrist in IMAGE 1, following the wrist angle and perspective, partly hidden behind the wrist where it curves away.',
+    necklace: 'Put the exact chain, necklace or necklace set from IMAGE 2 around the neck of the person in IMAGE 1, hanging naturally over the collarbone with correct length and drape.'
+  };
+  function blobB64(b) { return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(String(r.result).split(',')[1]); }; r.onerror = function () { rej(new Error('read')); }; r.readAsDataURL(b); }); }
+  async function geminiGenerate(cat, jb) {
+    var prompt = 'Edit IMAGE 1 (the customer photo) into a photorealistic jewellery try-on using IMAGE 2 (the exact jewellery product). ' + (GEM_PLACE[cat] || GEM_PLACE.ring) +
+      ' Copy the jewellery design exactly: same shape, stones, metal colour and proportions. Match the photo\'s light, colour temperature and sharpness; add realistic contact shadows, reflections and a slight skin indentation where the metal touches. ' +
+      'Do NOT change anything else: keep the person, skin, hands, face, hair, clothes, pose, background and framing identical to IMAGE 1. No text, no watermark, no border. Return only the edited photo.';
+    var body = { contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: 'image/jpeg', data: await blobB64(photoBlob) } }, { inline_data: { mime_type: 'image/jpeg', data: await blobB64(jb) } }] }], generationConfig: { responseModalities: ['IMAGE'] } };
+    var model = CFG.geminiModel || 'gemini-2.5-flash-image';
+    var r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + encodeURIComponent(CFG.geminiKey), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!r.ok) { var m = 'AI service error ' + r.status; try { m = (await r.json()).error.message || m; } catch (e) { /* keep */ } throw new Error(m); }
+    var j = await r.json(), parts = (((j.candidates || [])[0] || {}).content || {}).parts || [], img = null;
+    parts.forEach(function (p) { var d = p.inlineData || p.inline_data; if (d && d.data) img = d; });
+    if (!img) throw new Error('AI returned no image');
+    var bin = atob(img.data), arr = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return { blob: new Blob([arr], { type: img.mimeType || img.mime_type || 'image/png' }) };
+  }
   async function aiGenerate() {
     var cat = aiCat();
     var jb = cat === 'ring' && cuts[sel.id] ? await jewelleryBlob() : await catalogBlob(selId);
+    if (CFG.geminiKey) return geminiGenerate(cat, jb);
     var customer = new File([photoBlob], 'customer-photo.jpg', { type: 'image/jpeg' });
     var jewel = new File([jb], sel.id + '.jpg', { type: 'image/jpeg' });
     if (API) {
@@ -609,7 +632,7 @@
     setBusy(true, 'Placing ' + name + ' on you…'); setStatus('Generating…');
     var wait = new Promise(function (r) { setTimeout(r, 1500); });
     var aiDone = false;
-    if (!!(API || SPACE) && CFG.useAI === true) {
+    if (!!(API || SPACE || CFG.geminiKey) && CFG.useAI === true) {
       try {
         setBusy(true, 'Creating your try-on with AI. This can take up to a minute. Please keep this page open.');
         var tmo = new Promise(function (_, rej) { setTimeout(function () { rej(new Error('timeout')); }, 270000); });
@@ -632,7 +655,7 @@
     generating = true; $('#generate').disabled = true; $('#save').disabled = true; openUrl = null;
     if (originalPhoto) { photo = originalPhoto; W = photo.width; H = photo.height; cv.width = W; cv.height = H; }
     var inClaude = !!(window.claude && window.claude.use);          // the Claude preview page cannot reach the AI service
-    var useAI = !!(API || SPACE) && CFG.useAI === true, done = false;   // AI image model only when config.js turns it on; the default keeps your photo exactly as it is
+    var useAI = !!(API || SPACE || CFG.geminiKey) && CFG.useAI === true, done = false;   // AI image model only when config.js turns it on; the default keeps your photo exactly as it is
     try {
       if (useAI) {
         setBusy(true, 'Creating your try-on with AI. This can take up to a minute. Please keep this page open.');
