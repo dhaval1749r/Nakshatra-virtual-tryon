@@ -216,10 +216,10 @@
     var chh = FINGER_MM * mm * 0.5 * 1.04, mx0 = pw / 2 - chh, mx1 = pw / 2 + chh;
     var g1 = wx.createLinearGradient(mx0, 0, mx1, 0); g1.addColorStop(0, 'rgba(0,0,0,0)'); g1.addColorStop(0.012, 'rgba(0,0,0,.95)'); g1.addColorStop(0.03, 'rgba(0,0,0,1)'); g1.addColorStop(0.97, 'rgba(0,0,0,1)'); g1.addColorStop(0.988, 'rgba(0,0,0,.95)'); g1.addColorStop(1, 'rgba(0,0,0,0)');
     wx.globalCompositeOperation = 'destination-in'; wx.fillStyle = g1; wx.fillRect(0, 0, pw, wc.height);
-    var g2 = wx.createLinearGradient(mx0, 0, mx1, 0); g2.addColorStop(0, 'rgba(20,9,5,.6)'); g2.addColorStop(0.12, 'rgba(20,9,5,.28)'); g2.addColorStop(0.3, 'rgba(20,9,5,0)'); g2.addColorStop(0.7, 'rgba(20,9,5,0)'); g2.addColorStop(0.88, 'rgba(20,9,5,.28)'); g2.addColorStop(1, 'rgba(20,9,5,.6)');
+    var g2 = wx.createLinearGradient(mx0, 0, mx1, 0); g2.addColorStop(0, 'rgba(70,40,28,.38)'); g2.addColorStop(0.12, 'rgba(70,40,28,.16)'); g2.addColorStop(0.3, 'rgba(70,40,28,0)'); g2.addColorStop(0.7, 'rgba(70,40,28,0)'); g2.addColorStop(0.88, 'rgba(70,40,28,.16)'); g2.addColorStop(1, 'rgba(70,40,28,.38)');
     wx.globalCompositeOperation = 'source-atop'; wx.fillStyle = g2; wx.fillRect(0, 0, pw, wc.height);
     var rim = wx.createLinearGradient(0, pad, 0, pad + ph);                                                    // the band has thickness: a bright edge on top and a dark rim underneath
-    rim.addColorStop(0, 'rgba(255,255,255,.22)'); rim.addColorStop(0.07, 'rgba(255,255,255,0)'); rim.addColorStop(0.86, 'rgba(15,6,3,0)'); rim.addColorStop(1, 'rgba(15,6,3,.5)');
+    rim.addColorStop(0, 'rgba(255,255,255,.22)'); rim.addColorStop(0.07, 'rgba(255,255,255,0)'); rim.addColorStop(0.86, 'rgba(70,40,28,0)'); rim.addColorStop(1, 'rgba(70,40,28,.2)');
     wx.fillStyle = rim; wx.fillRect(0, 0, pw, wc.height);
     var gr = document.createElement('canvas'); gr.width = gr.height = 96; var gx = gr.getContext('2d'), gd = gx.createImageData(96, 96);   // a little grain, like the rest of the photo
     for (var gi = 0; gi < gd.data.length; gi += 4) { var gv = Math.random() < 0.5 ? 0 : 255; gd.data[gi] = gd.data[gi + 1] = gd.data[gi + 2] = gv; gd.data[gi + 3] = 20; }
@@ -228,11 +228,11 @@
     ctx.save(); ctx.beginPath(); ctx.rect(-chh * 1.0, -ph * 3, chh * 2.0, ph * 6); ctx.clip();               // shadows only fall on the finger, never on the background beside it
     var sh = document.createElement('canvas'); sh.width = wc.width; sh.height = wc.height; var sx = sh.getContext('2d');
     sx.drawImage(wc, 0, 0); sx.globalCompositeOperation = 'source-in';                                         // the ring's outline, filled with a dark shade of THIS skin
-    sx.fillStyle = 'rgb(' + Math.round(sk.r * 0.3) + ',' + Math.round(sk.g * 0.2) + ',' + Math.round(sk.b * 0.17) + ')'; sx.fillRect(0, 0, sh.width, sh.height);
+    sx.fillStyle = 'rgb(' + Math.round(sk.r * 0.58) + ',' + Math.round(sk.g * 0.46) + ',' + Math.round(sk.b * 0.4) + ')'; sx.fillRect(0, 0, sh.width, sh.height);
     ctx.globalCompositeOperation = 'multiply';
-    ctx.filter = 'blur(' + (2.4 * mm).toFixed(1) + 'px)'; ctx.globalAlpha = 0.75; ctx.drawImage(sh, -pw / 2, -ph / 2 - pad + 1.0 * mm);     // wide soft shade where the ring presses on the finger
-    ctx.filter = 'blur(' + (0.7 * mm).toFixed(1) + 'px)'; ctx.globalAlpha = 0.9; ctx.drawImage(sh, -pw / 2, -ph / 2 - pad + 0.4 * mm);       // tight contact shadow
-    ctx.filter = 'blur(' + (0.5 * mm).toFixed(1) + 'px)'; ctx.globalAlpha = 0.45; ctx.drawImage(sh, -pw / 2, -ph / 2 - pad - 0.35 * mm);    // a little shade above the ring too, where the skin bulges against it
+    ctx.filter = 'blur(' + (2.4 * mm).toFixed(1) + 'px)'; ctx.globalAlpha = 0.5; ctx.drawImage(sh, -pw / 2, -ph / 2 - pad + 1.0 * mm);     // wide soft shade where the ring presses on the finger
+    ctx.filter = 'blur(' + (0.7 * mm).toFixed(1) + 'px)'; ctx.globalAlpha = 0.5; ctx.drawImage(sh, -pw / 2, -ph / 2 - pad + 0.4 * mm);       // tight contact shadow
+    ctx.filter = 'blur(' + (0.5 * mm).toFixed(1) + 'px)'; ctx.globalAlpha = 0.22; ctx.drawImage(sh, -pw / 2, -ph / 2 - pad - 0.35 * mm);    // a little shade above the ring too, where the skin bulges against it
     ctx.filter = 'none'; ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     ctx.drawImage(wc, -pw / 2, -ph / 2 - pad);
     ctx.restore();
@@ -262,7 +262,7 @@
     ctx.save(); ctx.beginPath(); ctx.rect(-fh, -hh * 4, fh * 2, hh * 8); ctx.clip();
     ctx.translate(0, mm * 1.1); ctx.scale(1, hh / hw);
     var g = ctx.createRadialGradient(0, 0, hw * 0.25, 0, 0, hw);
-    g.addColorStop(0, 'rgba(25,10,5,.26)'); g.addColorStop(0.6, 'rgba(25,10,5,.11)'); g.addColorStop(1, 'rgba(25,10,5,0)');
+    g.addColorStop(0, 'rgba(70,40,28,.16)'); g.addColorStop(0.6, 'rgba(70,40,28,.07)'); g.addColorStop(1, 'rgba(70,40,28,0)');
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, hw, 0, 7); ctx.fill(); ctx.restore();
   }
 
