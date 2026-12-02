@@ -184,7 +184,7 @@
     if (overlay) { overlay.draw(ctx); return; }
     var img = cuts[sel.id];
     if (selKind !== 'ring' || !placed || !img || !img.complete) return;
-    var mm = ppm || W * 0.0095, wmm = Math.min(sel.widthMm * 0.95, FINGER_MM * 1.06), s = wmm * mm / sel.cw;   // never wider than the finger it wraps
+    var mm = ppm || W * 0.0095, wmm = Math.min(sel.widthMm * 0.9, FINGER_MM * 0.99), s = wmm * mm / sel.cw;   // never wider than the finger it wraps
     var rad = ring.heading * Math.PI / 180, ux = Math.sin(rad), uy = -Math.cos(rad);   // direction along the finger, towards the tip
     var sk = skinAround(ring.x, ring.y, ux, uy, FINGER_MM * mm * 0.9);                // skin colour and light of this photo
     cv.setAttribute('data-ring', [Math.round(ring.x), Math.round(ring.y), Math.round(ring.heading), (FINGER_MM * mm).toFixed(1)].join(','));   // x, y, rotation, finger width in pixels
@@ -198,10 +198,10 @@
     var pw = Math.max(2, Math.round(sel.cw * s)), ph = Math.max(2, Math.round(sel.ch * s));
     var oc = document.createElement('canvas'); oc.width = pw; oc.height = ph;
     var ox = oc.getContext('2d'); ox.imageSmoothingQuality = 'high';
-    ox.filter = 'brightness(' + sk.light.toFixed(3) + ') contrast(.96) saturate(.95) blur(' + Math.max(0.4, Math.min(1.3, pw / 190)).toFixed(2) + 'px)';   // as soft as the rest of the photo
+    ox.filter = 'brightness(' + sk.light.toFixed(3) + ') contrast(.96) saturate(.95) blur(' + Math.max(0.55, Math.min(1.6, pw / 150)).toFixed(2) + 'px)';   // as soft as the rest of the photo
     ox.drawImage(img, 0, 0, pw, ph); ox.filter = 'none';
     ox.globalCompositeOperation = 'source-atop';
-    ox.fillStyle = 'rgba(' + sk.r + ',' + sk.g + ',' + sk.b + ',.24)'; ox.fillRect(0, 0, pw, ph);
+    ox.fillStyle = 'rgba(' + sk.r + ',' + sk.g + ',' + sk.b + ',.3)'; ox.fillRect(0, 0, pw, ph);
     var eg = ox.createLinearGradient(0, 0, pw, 0); eg.addColorStop(0, 'rgba(30,14,8,.42)'); eg.addColorStop(0.16, 'rgba(30,14,8,0)'); eg.addColorStop(0.84, 'rgba(30,14,8,0)'); eg.addColorStop(1, 'rgba(30,14,8,.42)'); ox.fillStyle = eg; ox.fillRect(0, 0, pw, ph);   // the ring curves away at both sides of the finger   // a little skin colour reflected in the silver
     // wrap the ring round the finger: the sides turn away and drop, like a cylinder seen from above
     var T = 0.95, drop = pw * 0.11, pad = Math.ceil(drop) + 2, wc = document.createElement('canvas'); wc.width = pw; wc.height = ph + pad * 2;
@@ -213,7 +213,7 @@
       wx.drawImage(oc, ci, 0, 1, ph, X, pad + dy + ph * (1 - k) / 2, Math.max(1.2, X2 - X + 0.4), ph * k);
     }
     // the ring goes round the finger: whatever sticks out past the finger's edge is cut away, and it turns dark as it rolls away at the sides
-    var chh = FINGER_MM * mm * 0.5 * 1.04, mx0 = pw / 2 - chh, mx1 = pw / 2 + chh;
+    var chh = FINGER_MM * mm * 0.5 * 1.02, mx0 = pw / 2 - chh, mx1 = pw / 2 + chh;
     var g1 = wx.createLinearGradient(mx0, 0, mx1, 0); g1.addColorStop(0, 'rgba(0,0,0,0)'); g1.addColorStop(0.012, 'rgba(0,0,0,.95)'); g1.addColorStop(0.03, 'rgba(0,0,0,1)'); g1.addColorStop(0.97, 'rgba(0,0,0,1)'); g1.addColorStop(0.988, 'rgba(0,0,0,.95)'); g1.addColorStop(1, 'rgba(0,0,0,0)');
     wx.globalCompositeOperation = 'destination-in'; wx.fillStyle = g1; wx.fillRect(0, 0, pw, wc.height);
     var g2 = wx.createLinearGradient(mx0, 0, mx1, 0); g2.addColorStop(0, 'rgba(20,9,5,.6)'); g2.addColorStop(0.12, 'rgba(20,9,5,.28)'); g2.addColorStop(0.3, 'rgba(20,9,5,0)'); g2.addColorStop(0.7, 'rgba(20,9,5,0)'); g2.addColorStop(0.88, 'rgba(20,9,5,.28)'); g2.addColorStop(1, 'rgba(20,9,5,.6)');
