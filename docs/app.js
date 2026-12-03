@@ -240,6 +240,14 @@
     ctx.filter = 'blur(' + (2.4 * mm).toFixed(1) + 'px)'; ctx.globalAlpha = 0.5; ctx.drawImage(sh, -pw / 2, -ph / 2 - pad + 1.0 * mm);     // wide soft shade where the ring presses on the finger
     ctx.filter = 'blur(' + (0.7 * mm).toFixed(1) + 'px)'; ctx.globalAlpha = 0.5; ctx.drawImage(sh, -pw / 2, -ph / 2 - pad + 0.4 * mm);       // tight contact shadow
     ctx.filter = 'blur(' + (0.5 * mm).toFixed(1) + 'px)'; ctx.globalAlpha = 0.22; ctx.drawImage(sh, -pw / 2, -ph / 2 - pad - 0.35 * mm);    // a little shade above the ring too, where the skin bulges against it
+    // the ring presses into the finger: a soft crease in the skin right under the band (and a fainter one above), running all the way across the finger
+    var pinch = function (yE, yC, a, lw, bl) {
+      ctx.filter = 'blur(' + (bl * mm).toFixed(1) + 'px)'; ctx.globalAlpha = a; ctx.lineWidth = Math.max(1, lw * mm); ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgb(' + Math.round(sk.r * 0.5) + ',' + Math.round(sk.g * 0.4) + ',' + Math.round(sk.b * 0.34) + ')';
+      ctx.beginPath(); ctx.moveTo(-chh, yE); ctx.quadraticCurveTo(0, 2 * yC - yE, chh, yE); ctx.stroke();
+    };
+    pinch(drop + ph * 0.37 + 0.55 * mm, ph * 0.5 + 0.55 * mm, 0.42, 0.6, 0.5);
+    pinch(drop - ph * 0.37 - 0.4 * mm, -ph * 0.5 - 0.4 * mm, 0.16, 0.5, 0.5);
     ctx.filter = 'none'; ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     ctx.drawImage(wc, -pw / 2, -ph / 2 - pad);
     ctx.restore();
