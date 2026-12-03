@@ -565,7 +565,7 @@
     if (hand) {
       var a = hand.lm[RING_FINGER], b = hand.lm[RING_FINGER + 1];
       var ax = a.x * W, ay = a.y * H, bx = b.x * W, by = b.y * H;
-      ring.x = ax + 0.52 * (bx - ax); ring.y = ay + 0.52 * (by - ay);
+      ring.x = ax + 0.62 * (bx - ax); ring.y = ay + 0.62 * (by - ay);   // a ring sits a little above the web of the finger, not right on it
       ring.heading = Math.atan2(bx - ax, -(by - ay)) * 180 / Math.PI;
       cv.setAttribute('data-lm', [5,9,13,14,17].map(function (i) { return Math.round(hand.lm[i].x * W) + ':' + Math.round(hand.lm[i].y * H); }).join(' '));
       ppm = hand.palm / 74;   // index knuckle to little-finger knuckle is about 68 mm
