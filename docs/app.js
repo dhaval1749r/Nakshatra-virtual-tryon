@@ -200,9 +200,14 @@
     var ox = oc.getContext('2d'); ox.imageSmoothingQuality = 'high';
     ox.filter = 'brightness(' + sk.light.toFixed(3) + ') contrast(.96) saturate(.95) blur(' + Math.max(0.4, Math.min(1.3, pw / 190)).toFixed(2) + 'px)';   // as soft as the rest of the photo
     ox.drawImage(img, 0, 0, pw, ph); ox.filter = 'none';
+    try {                                                                                                       // the darkest bits of the ring photo (ragged gaps between the shoulders) are see-through: skin shows there, not black
+      var od = ox.getImageData(0, 0, pw, ph), dd = od.data, lq;
+      for (var oi = 0; oi < dd.length; oi += 4) { if (dd[oi + 3] < 8) continue; lq = 0.299 * dd[oi] + 0.587 * dd[oi + 1] + 0.114 * dd[oi + 2]; if (lq < 110) dd[oi + 3] = Math.round(dd[oi + 3] * Math.max(0.35, (lq - 25) / 85)); }
+      ox.putImageData(od, 0, 0);
+    } catch (e4) { /* keep as is */ }
     ox.globalCompositeOperation = 'source-atop';
     ox.fillStyle = 'rgba(' + sk.r + ',' + sk.g + ',' + sk.b + ',.24)'; ox.fillRect(0, 0, pw, ph);
-    var eg = ox.createLinearGradient(0, 0, pw, 0); eg.addColorStop(0, 'rgba(30,14,8,.42)'); eg.addColorStop(0.16, 'rgba(30,14,8,0)'); eg.addColorStop(0.84, 'rgba(30,14,8,0)'); eg.addColorStop(1, 'rgba(30,14,8,.42)'); ox.fillStyle = eg; ox.fillRect(0, 0, pw, ph);   // the ring curves away at both sides of the finger   // a little skin colour reflected in the silver
+    var eg = ox.createLinearGradient(0, 0, pw, 0); eg.addColorStop(0, 'rgba(30,14,8,.26)'); eg.addColorStop(0.16, 'rgba(30,14,8,0)'); eg.addColorStop(0.84, 'rgba(30,14,8,0)'); eg.addColorStop(1, 'rgba(30,14,8,.26)'); ox.fillStyle = eg; ox.fillRect(0, 0, pw, ph);   // the ring curves away at both sides of the finger   // a little skin colour reflected in the silver
     // wrap the ring round the finger: the sides turn away and drop, like a cylinder seen from above
     var T = 1.22, drop = pw * 0.17, pad = Math.ceil(drop) + 2, wc = document.createElement('canvas'); wc.width = pw; wc.height = ph + pad * 2;
     var wx = wc.getContext('2d'); wx.imageSmoothingQuality = 'high';
@@ -213,10 +218,10 @@
       wx.drawImage(oc, ci, 0, 1, ph, X, pad + dy + ph * (1 - k) / 2, Math.max(1.2, X2 - X + 0.4), ph * k);
     }
     // the ring goes round the finger: whatever sticks out past the finger's edge is cut away, and it turns dark as it rolls away at the sides
-    var chh = FINGER_MM * mm * 0.5 * 1.04, mx0 = pw / 2 - chh, mx1 = pw / 2 + chh;
+    var chh = FINGER_MM * mm * 0.5 * 0.98, mx0 = pw / 2 - chh, mx1 = pw / 2 + chh;
     var g1 = wx.createLinearGradient(mx0, 0, mx1, 0); g1.addColorStop(0, 'rgba(0,0,0,0)'); g1.addColorStop(0.012, 'rgba(0,0,0,.95)'); g1.addColorStop(0.03, 'rgba(0,0,0,1)'); g1.addColorStop(0.97, 'rgba(0,0,0,1)'); g1.addColorStop(0.988, 'rgba(0,0,0,.95)'); g1.addColorStop(1, 'rgba(0,0,0,0)');
     wx.globalCompositeOperation = 'destination-in'; wx.fillStyle = g1; wx.fillRect(0, 0, pw, wc.height);
-    var g2 = wx.createLinearGradient(mx0, 0, mx1, 0); g2.addColorStop(0, 'rgba(70,40,28,.38)'); g2.addColorStop(0.12, 'rgba(70,40,28,.16)'); g2.addColorStop(0.3, 'rgba(70,40,28,0)'); g2.addColorStop(0.7, 'rgba(70,40,28,0)'); g2.addColorStop(0.88, 'rgba(70,40,28,.16)'); g2.addColorStop(1, 'rgba(70,40,28,.38)');
+    var g2 = wx.createLinearGradient(mx0, 0, mx1, 0); g2.addColorStop(0, 'rgba(70,40,28,.24)'); g2.addColorStop(0.12, 'rgba(70,40,28,.1)'); g2.addColorStop(0.3, 'rgba(70,40,28,0)'); g2.addColorStop(0.7, 'rgba(70,40,28,0)'); g2.addColorStop(0.88, 'rgba(70,40,28,.1)'); g2.addColorStop(1, 'rgba(70,40,28,.24)');
     wx.globalCompositeOperation = 'source-atop'; wx.fillStyle = g2; wx.fillRect(0, 0, pw, wc.height);
     var rim = wx.createLinearGradient(0, pad, 0, pad + ph);                                                    // the band has thickness: a bright edge on top and a dark rim underneath
     rim.addColorStop(0, 'rgba(255,255,255,.22)'); rim.addColorStop(0.07, 'rgba(255,255,255,0)'); rim.addColorStop(0.86, 'rgba(70,40,28,0)'); rim.addColorStop(1, 'rgba(70,40,28,.2)');
