@@ -483,12 +483,66 @@
     return { x: mx, y: my, heading: Math.atan2(vx, -vy) * 180 / Math.PI, fw: wpx };
   }
   /* measure the finger under a point and put the ring where it really sits: on the middle line, just above the knuckle web */
+  function steadyFit(rf, hint) {
+    try {
+      var r0 = rf.heading * Math.PI / 180, ux = Math.sin(r0), uy = -Math.cos(r0), qx = -uy, qy = ux, ms = [{ s: 0, l: 0, fw: rf.fw }];
+      [-0.6, -0.3, 0.3, 0.6, 0.9].forEach(function (o) {
+        var q = refineAt(rf.x + ux * o * rf.fw, rf.y + uy * o * rf.fw, hint, rf.fw);
+        if (q && q.fw > 0.75 * rf.fw && q.fw < 1.5 * rf.fw) ms.push({ s: (q.x - rf.x) * ux + (q.y - rf.y) * uy, l: (q.x - rf.x) * qx + (q.y - rf.y) * qy, fw: q.fw });
+      });
+      if (ms.length < 4) return rf;
+      var ws = ms.map(function (m) { return m.fw; }).sort(function (a, b) { return a - b; }), fwB = ws[Math.floor(ws.length * 0.75)];       // shaded edges make a measurement too small, rarely too big
+      var good = ms.filter(function (m) { return m.fw >= 0.88 * fwB; });
+      if (good.length < 3) return rf;
+      var n = good.length, ss = 0, sl = 0, sss = 0, ssl = 0, i;
+      for (i = 0; i < n; i++) { ss += good[i].s; sl += good[i].l; sss += good[i].s * good[i].s; ssl += good[i].s * good[i].l; }
+      var den = n * sss - ss * ss; if (Math.abs(den) < 1e-6) return rf;
+      var k = (n * ssl - ss * sl) / den, l0 = (sl - k * ss) / n;
+      k = Math.max(-0.2, Math.min(0.2, k)); l0 = Math.max(-0.3 * rf.fw, Math.min(0.3 * rf.fw, l0));
+      var fw2 = Math.max(0.85 * rf.fw, Math.min(1.35 * rf.fw, fwB));
+      var dx = ux + k * qx, dy = uy + k * qy;
+      var out = { x: rf.x + qx * l0, y: rf.y + qy * l0, heading: Math.atan2(dx, -dy) * 180 / Math.PI, fw: fw2, tip: rf.tip, web: rf.web };
+      return edgeCentre(out) || out;
+    } catch (e) { return rf; }
+  }
+  /* Skin is red-orange; a floor, wall or cloth beside the finger usually is not. Find where the redness falls away on each side of the finger. */
+  function edgeCentre(f) {
+    try {
+      var d = pixels(), r0 = f.heading * Math.PI / 180, ux = Math.sin(r0), uy = -Math.cos(r0), qx = -uy, qy = ux, half = Math.round(f.fw * 0.95), pts = [];
+      function red(x, y) { var xi = Math.round(x), yi = Math.round(y); if (xi < 0 || yi < 0 || xi >= W || yi >= H) return null; var j = (yi * W + xi) * 4; return d[j] - (d[j + 1] + d[j + 2]) / 2; }
+      [-0.6, -0.2, 0.2, 0.6].forEach(function (so) {
+        var cx = f.x + ux * so * f.fw, cy = f.y + uy * so * f.fw, prof = [], t, k;
+        for (t = -half; t <= half; t++) { var a = 0, c = 0; for (k = -3; k <= 3; k += 3) { var v = red(cx + qx * t + ux * k, cy + qy * t + uy * k); if (v !== null) { a += v; c++; } } prof.push(c ? a / c : null); }
+        function edge(dir) {
+          var best = 0, at = -1;
+          for (var m = Math.round(0.3 * f.fw); m <= Math.min(half - 10, Math.round(0.85 * f.fw)); m++) {
+            var i0 = half + dir * (m - 9), i1 = half + dir * (m + 9);
+            if (prof[i0] == null || prof[i1] == null) continue;
+            var drop = prof[i0] - prof[i1]; if (drop > best) { best = drop; at = m; }
+          }
+          return best > 22 ? at : -1;
+        }
+        var L = edge(-1), R = edge(1);
+        if (L > 0 && R > 0) pts.push({ s: so * f.fw, l: (R - L) / 2, w: L + R });
+      });
+      if (pts.length < 3) return null;
+      var ws = pts.map(function (p) { return p.w; }).sort(function (a, b) { return a - b; }), w = ws[Math.floor(ws.length / 2)];
+      if (w < 0.8 * f.fw || w > 1.35 * f.fw) return null;
+      var n = pts.length, ss = 0, sl = 0, sss = 0, ssl = 0, i;
+      for (i = 0; i < n; i++) { ss += pts[i].s; sl += pts[i].l; sss += pts[i].s * pts[i].s; ssl += pts[i].s * pts[i].l; }
+      var den = n * sss - ss * ss; if (Math.abs(den) < 1e-6) return null;
+      var kk = Math.max(-0.2, Math.min(0.2, (n * ssl - ss * sl) / den)), l0 = Math.max(-0.3 * f.fw, Math.min(0.3 * f.fw, (sl - kk * ss) / n));
+      var dx = ux + kk * qx, dy = uy + kk * qy;
+      return { x: f.x + qx * l0, y: f.y + qy * l0, heading: Math.atan2(dx, -dy) * 180 / Math.PI, fw: w * 0.95, tip: f.tip, web: f.web };
+    } catch (e) { return null; }
+  }
   function fitToFinger(x, y, hint, fwEst, lo, hi, webPt) {
     var rf = refineAt(x, y, hint, fwEst);
     cv.setAttribute('data-fit', rf ? 'range ' + Math.round(rf.fw) + ' vs ' + Math.round(fwEst) : 'null');
     if (!rf || rf.fw < lo * fwEst || rf.fw > hi * fwEst) return null;
     var r0 = rf.heading * Math.PI / 180, r2 = refineAt(rf.x + Math.sin(r0) * 0.7 * rf.fw, rf.y - Math.cos(r0) * 0.7 * rf.fw, hint, rf.fw);   // a second measurement further up the finger must agree, else two fingers may have merged
     if (r2 && Math.abs(r2.fw - rf.fw) > 0.3 * rf.fw) return null;
+    rf = steadyFit(rf, hint);                                                 // one measurement can be fooled by a shaded edge: measure along the finger and fit a straight middle line through all of them
     cv.setAttribute('data-fit', [Math.round(rf.x), Math.round(rf.y), Math.round(rf.heading), Math.round(rf.fw)].join(','));
     var rad = rf.heading * Math.PI / 180, ux = Math.sin(rad), uy = -Math.cos(rad), px = rf.x, py = rf.y;
     if (webPt) {                                                              // the web (where the finger joins the hand) is known: the ring sits 0.75 finger-widths above it, on the middle line
