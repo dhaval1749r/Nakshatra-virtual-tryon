@@ -184,17 +184,12 @@
     if (overlay) { overlay.draw(ctx); return; }
     var img = cuts[sel.id];
     if (selKind !== 'ring' || !placed || !img || !img.complete) return;
-    var mm = ppm || W * 0.0095, lean = ppm ? fingerLean(ring.x, ring.y, ring.heading, FINGER_MM * mm * 0.5 * 0.98 * 2) : 0;
-    var hd = ring.heading + lean, rad = hd * Math.PI / 180, ux = Math.sin(rad), uy = -Math.cos(rad);   // direction along the finger, towards the tip
-    cv.dataset.lean = lean.toFixed(1);
-    var rx = ring.x, ry = ring.y, ed = ppm ? ringEdges(ring.x, ring.y, hd, FINGER_MM * mm * 0.5 * 0.98 * 2) : null;
-    if (ed) { rx += Math.cos(rad) * ed.c; ry += Math.sin(rad) * ed.c; mm = ed.w / (FINGER_MM * 0.98); }   // the finger's own edges at this very spot: centre the ring between them and make it exactly as wide as the finger
-    cv.dataset.ed = ed ? ed.c.toFixed(1) + '/' + ed.w.toFixed(1) : 'none';
-    var wmm = Math.min(sel.widthMm * 0.95, FINGER_MM * 1.06), s = wmm * mm / sel.cw;   // never wider than the finger it wraps
+    var mm = ppm || W * 0.0095, wmm = Math.min(sel.widthMm * 0.95, FINGER_MM * 1.06), s = wmm * mm / sel.cw;   // never wider than the finger it wraps
+    var rad = ring.heading * Math.PI / 180, ux = Math.sin(rad), uy = -Math.cos(rad);   // direction along the finger, towards the tip
     var sk = skinAround(ring.x, ring.y, ux, uy, FINGER_MM * mm * 0.9);                // skin colour and light of this photo
     cv.setAttribute('data-ring', [Math.round(ring.x), Math.round(ring.y), Math.round(ring.heading), (FINGER_MM * mm).toFixed(1)].join(','));   // x, y, rotation, finger width in pixels
     ctx.save();
-    ctx.translate(rx, ry);
+    ctx.translate(ring.x, ring.y);
     ctx.rotate(rad);
     contactShadow(mm, s, sel);
     if (!sel.noband) { ctx.save(); ctx.translate(0, sel.widthMm * (sel.ch / sel.cw) * mm * 0.1); drawBand(mm, sk, metalOf(sel.id), sel.pave); ctx.restore(); }       // the band leaves the stone a little below its middle
@@ -207,11 +202,7 @@
     ox.drawImage(img, 0, 0, pw, ph); ox.filter = 'none';
     try {                                                                                                       // the darkest bits of the ring photo (ragged gaps between the shoulders) are see-through: skin shows there, not black
       var od = ox.getImageData(0, 0, pw, ph), dd = od.data, lq;
-      for (var oi = 0; oi < dd.length; oi += 4) {
-        if (dd[oi + 3] < 8) continue; lq = 0.299 * dd[oi] + 0.587 * dd[oi + 1] + 0.114 * dd[oi + 2];
-        var cxr = (oi / 4) % pw / pw, endz = cxr < 0.17 || cxr > 0.83;                                    // the ragged ends of the shoulders: dark bits there fade more
-        if (lq < (endz ? 150 : 110)) dd[oi + 3] = Math.round(dd[oi + 3] * Math.max(endz ? 0.15 : 0.35, (lq - 25) / (endz ? 125 : 85)));
-      }
+      for (var oi = 0; oi < dd.length; oi += 4) { if (dd[oi + 3] < 8) continue; lq = 0.299 * dd[oi] + 0.587 * dd[oi + 1] + 0.114 * dd[oi + 2]; if (lq < 110) dd[oi + 3] = Math.round(dd[oi + 3] * Math.max(0.35, (lq - 25) / 85)); }
       ox.putImageData(od, 0, 0);
     } catch (e4) { /* keep as is */ }
     ox.globalCompositeOperation = 'source-atop';
@@ -266,63 +257,6 @@
     ctx.drawImage(wc, -pw / 2, -ph / 2 - pad);
     ctx.restore();
     ctx.restore();
-  }
-
-  /* How is the finger really leaning at the ring? Find the finger's middle on a few rows further up the finger and see how it drifts sideways. */
-  function fingerLean(x, y, heading, fwCur) {
-    var d; try { d = pixels(); } catch (e) { return 0; }
-    var rad = heading * Math.PI / 180, ux = Math.sin(rad), uy = -Math.cos(rad), vx = Math.cos(rad), vy = Math.sin(rad), pts = [];
-    function red(px, py) { var xi = Math.round(px), yi = Math.round(py); if (xi < 0 || yi < 0 || xi >= W || yi >= H) return -99; var j = (yi * W + xi) * 4; return d[j] - (d[j + 1] + d[j + 2]) / 2; }
-    [0.35, 0.5, 0.65, 0.8, 0.95].forEach(function (t) {
-      var cx = x + ux * t * fwCur, cy = y + uy * t * fwCur, sum = 0, n = 0, o, e = [0, 0];
-      for (o = -0.2 * fwCur; o <= 0.2 * fwCur; o += 2) { sum += red(cx + vx * o, cy + vy * o); n++; }
-      var ref = sum / n; if (ref < 14) return;
-      [-1, 1].forEach(function (sd, k) {
-        var run = 0, edge = null, o2, v;
-        for (o2 = 0.2 * fwCur; o2 < 0.95 * fwCur; o2 += 1) {
-          v = (red(cx + vx * sd * o2, cy + vy * sd * o2) + red(cx + vx * sd * (o2 + 1), cy + vy * sd * (o2 + 1))) / 2;
-          if (v < ref * 0.5) { if (!run) edge = o2; run++; if (run >= 4) break; } else { run = 0; edge = null; }
-        }
-        e[k] = (run >= 4 && edge !== null) ? sd * edge : null;
-      });
-      if (e[0] !== null && e[1] !== null) pts.push([t * fwCur, (e[0] + e[1]) / 2]);
-    });
-    if (pts.length < 4) return 0;
-    var n = pts.length, sx = 0, sy = 0, sxx = 0, sxy = 0, i;
-    for (i = 0; i < n; i++) { sx += pts[i][0]; sy += pts[i][1]; sxx += pts[i][0] * pts[i][0]; sxy += pts[i][0] * pts[i][1]; }
-    var den = n * sxx - sx * sx; if (Math.abs(den) < 1e-6) return 0;
-    var k = (n * sxy - sx * sy) / den, b = (sy - k * sx) / n, res = 0;
-    for (i = 0; i < n; i++) res += Math.abs(pts[i][1] - (b + k * pts[i][0]));
-    if (res / n > 0.06 * fwCur) return 0;                                    // the middle does not run in a straight line: do not trust it
-    var deg = Math.atan(k) * 180 / Math.PI;
-    return Math.abs(deg) > 25 ? 0 : deg;
-  }
-
-  /* Where does the finger end on both sides, right at the ring? Skin is red, grass, cloth and floor are not, and shaded skin stays red:
-     walk outwards from the finger's middle along a few rows across the ring's place and stop where the redness falls away. */
-  function ringEdges(x, y, heading, fwCur) {
-    var d; try { d = pixels(); } catch (e) { return null; }
-    var rad = heading * Math.PI / 180, ux = Math.sin(rad), uy = -Math.cos(rad), vx = Math.cos(rad), vy = Math.sin(rad), Ls = [], Rs = [];
-    function red(px, py) { var xi = Math.round(px), yi = Math.round(py); if (xi < 0 || yi < 0 || xi >= W || yi >= H) return -99; var j = (yi * W + xi) * 4; return d[j] - (d[j + 1] + d[j + 2]) / 2; }
-    var ts = window.NJ_TS || [-0.16, -0.08, 0, 0.08, 0.16];
-    ts.forEach(function (t) {
-      var cx = x + ux * t * fwCur, cy = y + uy * t * fwCur, sum = 0, n = 0, o;
-      for (o = -0.2 * fwCur; o <= 0.2 * fwCur; o += 2) { sum += red(cx + vx * o, cy + vy * o); n++; }
-      var ref = sum / n; if (ref < 14) return;
-      [-1, 1].forEach(function (sd) {
-        var run = 0, edge = null, o2, v;
-        for (o2 = 0.25 * fwCur; o2 < 0.85 * fwCur; o2 += 1) {
-          v = (red(cx + vx * sd * o2, cy + vy * sd * o2) + red(cx + vx * sd * (o2 + 1), cy + vy * sd * (o2 + 1))) / 2;
-          if (v < ref * 0.5) { if (!run) edge = o2; run++; if (run >= 4) break; } else { run = 0; edge = null; }
-        }
-        if (run >= 4 && edge !== null) (sd < 0 ? Ls : Rs).push(edge);
-      });
-    });
-    if (Ls.length < 3 || Rs.length < 3) return null;
-    var med = function (a) { a = a.slice().sort(function (p, q) { return p - q; }); return a[a.length >> 1]; };
-    var l = med(Ls), r = med(Rs), w = l + r;
-    if (w < 0.88 * fwCur || w > 1.18 * fwCur) return null;                     // not believable: keep the other measurement
-    return { c: (r - l) / 2, w: w };
   }
 
   /* average skin colour on the finger just above and below the ring, and how bright the photo is there */
