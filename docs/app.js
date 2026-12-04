@@ -203,7 +203,7 @@
     var pw = Math.max(2, Math.round(sel.cw * s)), ph = Math.max(2, Math.round(sel.ch * s));
     var oc = document.createElement('canvas'); oc.width = pw; oc.height = ph;
     var ox = oc.getContext('2d'); ox.imageSmoothingQuality = 'high';
-    ox.filter = 'brightness(' + sk.light.toFixed(3) + ') contrast(1.1) saturate(.9) blur(' + Math.max(0.4, Math.min(1.3, pw / 190)).toFixed(2) + 'px)';   // as soft as the rest of the photo
+    ox.filter = 'brightness(' + sk.light.toFixed(3) + ') contrast(1.1) saturate(.9) blur(' + Math.max(0.3, Math.min(0.8, pw / 300)).toFixed(2) + 'px)';   // as soft as the rest of the photo
     ox.drawImage(img, 0, 0, pw, ph); ox.filter = 'none';
     try {                                                                                                       // the darkest bits of the ring photo (ragged gaps between the shoulders) are see-through: skin shows there, not black
       var od = ox.getImageData(0, 0, pw, ph), dd = od.data, lq;
@@ -212,6 +212,10 @@
         var cxr = (oi / 4) % pw / pw, endz = cxr < 0.17 || cxr > 0.83;                                    // the ragged ends of the shoulders: dark bits there fade more
         if (lq < (endz ? 150 : 110)) dd[oi + 3] = Math.round(dd[oi + 3] * Math.max(endz ? 0.15 : 0.35, (lq - 25) / (endz ? 125 : 85)));
       }
+      var bo = document.createElement('canvas'); bo.width = pw; bo.height = ph; var bx2 = bo.getContext('2d');   // unsharp mask: bring back the diamond/metal detail the shrinking softened
+      bx2.putImageData(od, 0, 0); var b1 = document.createElement('canvas'); b1.width = pw; b1.height = ph; var b1x = b1.getContext('2d'); b1x.filter = 'blur(1.1px)'; b1x.drawImage(bo, 0, 0); b1x.filter = 'none';
+      var bd = b1x.getImageData(0, 0, pw, ph).data;
+      for (var si = 0; si < dd.length; si += 4) { if (dd[si + 3] < 40) continue; for (var sc = 0; sc < 3; sc++) { var sv = dd[si + sc] + 0.7 * (dd[si + sc] - bd[si + sc]); dd[si + sc] = sv < 0 ? 0 : sv > 255 ? 255 : sv; } }
       ox.putImageData(od, 0, 0);
     } catch (e4) { /* keep as is */ }
     ox.globalCompositeOperation = 'source-atop';
@@ -233,7 +237,7 @@
     var g2 = wx.createLinearGradient(mx0, 0, mx1, 0); g2.addColorStop(0, 'rgba(80,60,52,.17)'); g2.addColorStop(0.12, 'rgba(80,60,52,.07)'); g2.addColorStop(0.3, 'rgba(80,60,52,0)'); g2.addColorStop(0.7, 'rgba(80,60,52,0)'); g2.addColorStop(0.88, 'rgba(80,60,52,.07)'); g2.addColorStop(1, 'rgba(80,60,52,.17)');
     wx.globalCompositeOperation = 'source-atop'; wx.fillStyle = g2; wx.fillRect(0, 0, pw, wc.height);
     var rim = wx.createLinearGradient(0, pad, 0, pad + ph);                                                    // the band has thickness: a bright edge on top and a dark rim underneath
-    rim.addColorStop(0, 'rgba(255,255,255,.22)'); rim.addColorStop(0.07, 'rgba(255,255,255,0)'); rim.addColorStop(0.86, 'rgba(70,40,28,0)'); rim.addColorStop(1, 'rgba(70,40,28,.2)');
+    rim.addColorStop(0, 'rgba(255,255,255,.22)'); rim.addColorStop(0.07, 'rgba(255,255,255,0)'); rim.addColorStop(0.86, 'rgba(70,40,28,0)'); rim.addColorStop(1, 'rgba(70,40,28,.3)');
     wx.fillStyle = rim; wx.fillRect(0, 0, pw, wc.height);
     var sheen = wx.createLinearGradient(0, pad, 0, pad + ph);                                                  // polished metal: bright top reflection, darker middle, bright bounce low down
     sheen.addColorStop(0, 'rgba(255,255,255,.28)'); sheen.addColorStop(0.18, 'rgba(255,255,255,0)'); sheen.addColorStop(0.5, 'rgba(40,30,28,.12)'); sheen.addColorStop(0.76, 'rgba(255,255,255,.14)'); sheen.addColorStop(1, 'rgba(255,255,255,0)');
@@ -241,7 +245,7 @@
     try {                                                                                                       // the metal must not be brighter than the light in THIS photo allows
       var id2 = wx.getImageData(0, 0, wc.width, wc.height).data, sum = 0, cnt = 0;
       for (var qi = 0; qi < id2.length; qi += 16) if (id2[qi + 3] > 200) { sum += 0.299 * id2[qi] + 0.587 * id2[qi + 1] + 0.114 * id2[qi + 2]; cnt++; }
-      var skl = 0.299 * sk.r + 0.587 * sk.g + 0.114 * sk.b, mean = cnt ? sum / cnt : 0, goal = Math.min(215, skl * 1.2 + 25);
+      var skl = 0.299 * sk.r + 0.587 * sk.g + 0.114 * sk.b, mean = cnt ? sum / cnt : 0, goal = Math.min(203, skl * 1.1 + 14);
       cv.dataset.lum = Math.round(mean) + '/' + Math.round(goal);
       if (mean > goal) { wx.globalCompositeOperation = 'source-atop'; wx.fillStyle = 'rgba(25,15,10,' + Math.min(0.5, 1 - goal / mean).toFixed(3) + ')'; wx.fillRect(0, 0, pw, wc.height); wx.globalCompositeOperation = 'source-over'; }
     } catch (e3) { /* keep as is */ }
@@ -254,8 +258,8 @@
     sx.drawImage(wc, 0, 0); sx.globalCompositeOperation = 'source-in';                                         // the ring's outline, filled with a dark shade of THIS skin
     sx.fillStyle = 'rgb(' + Math.round(sk.r * 0.58) + ',' + Math.round(sk.g * 0.46) + ',' + Math.round(sk.b * 0.4) + ')'; sx.fillRect(0, 0, sh.width, sh.height);
     ctx.globalCompositeOperation = 'multiply';
-    ctx.filter = 'blur(' + (2.4 * mm).toFixed(1) + 'px)'; ctx.globalAlpha = 0.5; ctx.drawImage(sh, -pw / 2, -ph / 2 - pad + 1.0 * mm);     // wide soft shade where the ring presses on the finger
-    ctx.filter = 'blur(' + (0.7 * mm).toFixed(1) + 'px)'; ctx.globalAlpha = 0.5; ctx.drawImage(sh, -pw / 2, -ph / 2 - pad + 0.4 * mm);       // tight contact shadow
+    ctx.filter = 'blur(' + (2.4 * mm).toFixed(1) + 'px)'; ctx.globalAlpha = 0.58; ctx.drawImage(sh, -pw / 2, -ph / 2 - pad + 1.0 * mm);     // wide soft shade where the ring presses on the finger
+    ctx.filter = 'blur(' + (0.7 * mm).toFixed(1) + 'px)'; ctx.globalAlpha = 0.6; ctx.drawImage(sh, -pw / 2, -ph / 2 - pad + 0.4 * mm);       // tight contact shadow
     ctx.filter = 'blur(' + (0.5 * mm).toFixed(1) + 'px)'; ctx.globalAlpha = 0.22; ctx.drawImage(sh, -pw / 2, -ph / 2 - pad - 0.35 * mm);    // a little shade above the ring too, where the skin bulges against it
     // the ring presses into the finger: a soft crease in the skin right under the band (and a fainter one above), running all the way across the finger
     var pinch = function (yE, yC, a, lw, bl) {
