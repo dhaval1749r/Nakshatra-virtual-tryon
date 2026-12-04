@@ -223,7 +223,7 @@
     var sT = Math.sin(T), cT = 1 - Math.cos(T);
     for (var ci = 0; ci < pw; ci++) {
       var u = (ci + 0.5) / pw * 2 - 1, X = (pw / 2) * (1 + Math.sin(u * T) / sT), X2 = (pw / 2) * (1 + Math.sin(((ci + 1.5) / pw * 2 - 1) * T) / sT);
-      var dy = drop * (1 - Math.cos(u * T)) / cT, k = 1 - 0.26 * Math.pow(Math.abs(u), 1.4);
+      var dy = drop * (1 - Math.cos(u * T)) / cT, k = 1 - 0.36 * Math.pow(Math.abs(u), 1.5);
       wx.drawImage(oc, ci, 0, 1, ph, X, pad + dy + ph * (1 - k) / 2, Math.max(1.2, X2 - X + 0.4), ph * k);
     }
     // the ring goes round the finger: whatever sticks out past the finger's edge is cut away, and it turns dark as it rolls away at the sides
@@ -273,17 +273,22 @@
   function ringEdges(x, y, heading, fwCur) {
     var d; try { d = pixels(); } catch (e) { return null; }
     var rad = heading * Math.PI / 180, ux = Math.sin(rad), uy = -Math.cos(rad), vx = Math.cos(rad), vy = Math.sin(rad), Ls = [], Rs = [];
-    function red(px, py) { var xi = Math.round(px), yi = Math.round(py); if (xi < 0 || yi < 0 || xi >= W || yi >= H) return -99; var j = (yi * W + xi) * 4; return d[j] - (d[j + 1] + d[j + 2]) / 2; }
+    function sig(px, py) {                                                        // [redness, colour strength]: skin is high in both, grass, cloth, sand and floor are not
+      var xi = Math.round(px), yi = Math.round(py); if (xi < 0 || yi < 0 || xi >= W || yi >= H) return [-99, -99];
+      var j = (yi * W + xi) * 4, r = d[j], g = d[j + 1], b = d[j + 2];
+      return [r - (g + b) / 2, (r - g) / (r + g + b + 1) * 100];
+    }
     var ts = window.NJ_TS || [-0.16, -0.08, 0, 0.08, 0.16];
     ts.forEach(function (t) {
-      var cx = x + ux * t * fwCur, cy = y + uy * t * fwCur, sum = 0, n = 0, o;
-      for (o = -0.2 * fwCur; o <= 0.2 * fwCur; o += 2) { sum += red(cx + vx * o, cy + vy * o); n++; }
-      var ref = sum / n; if (ref < 14) return;
+      var cx = x + ux * t * fwCur, cy = y + uy * t * fwCur, s1 = 0, s2 = 0, n = 0, o, q;
+      for (o = -0.2 * fwCur; o <= 0.2 * fwCur; o += 2) { q = sig(cx + vx * o, cy + vy * o); s1 += q[0]; s2 += q[1]; n++; }
+      var ref1 = s1 / n, ref2 = s2 / n; if (ref1 < 14) return;
       [-1, 1].forEach(function (sd) {
-        var run = 0, edge = null, o2, v;
-        for (o2 = 0.25 * fwCur; o2 < 1.35 * fwCur; o2 += 1) {
-          v = (red(cx + vx * sd * o2, cy + vy * sd * o2) + red(cx + vx * sd * (o2 + 1), cy + vy * sd * (o2 + 1))) / 2;
-          if (v < ref * 0.5) { if (!run) edge = o2; run++; if (run >= 4) break; } else { run = 0; edge = null; }
+        var run = 0, edge = null, o2, a, b2, off;
+        for (o2 = 0.25 * fwCur; o2 < 1.5 * fwCur; o2 += 1) {
+          a = sig(cx + vx * sd * o2, cy + vy * sd * o2); b2 = sig(cx + vx * sd * (o2 + 1), cy + vy * sd * (o2 + 1));
+          off = (a[0] + b2[0]) / 2 < ref1 * 0.5 || (ref2 > 6 && (a[1] + b2[1]) / 2 < ref2 * 0.4);
+          if (off) { if (!run) edge = o2; run++; if (run >= 4) break; } else { run = 0; edge = null; }
         }
         if (run >= 4 && edge !== null) (sd < 0 ? Ls : Rs).push(edge);
       });
@@ -291,7 +296,7 @@
     if (Ls.length < 3 || Rs.length < 3) return null;
     var med = function (a) { a = a.slice().sort(function (p, q) { return p - q; }); return a[a.length >> 1]; };
     var l = med(Ls), r = med(Rs), w = l + r;
-    if (w < 0.85 * fwCur || w > 1.65 * fwCur) return null;                     // not believable: keep the other measurement
+    if (w < 0.85 * fwCur || w > 1.85 * fwCur) return null;                     // not believable: keep the other measurement
     return { c: (r - l) / 2, w: w };
   }
 
