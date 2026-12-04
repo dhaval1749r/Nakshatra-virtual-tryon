@@ -210,13 +210,13 @@
       for (var oi = 0; oi < dd.length; oi += 4) {
         if (dd[oi + 3] < 8) continue; lq = 0.299 * dd[oi] + 0.587 * dd[oi + 1] + 0.114 * dd[oi + 2];
         var cxr = (oi / 4) % pw / pw, endz = cxr < 0.17 || cxr > 0.83;                                    // the ragged ends of the shoulders: dark bits there fade more
-        if (lq < (endz ? 150 : 110)) dd[oi + 3] = Math.round(dd[oi + 3] * Math.max(endz ? 0.15 : 0.35, (lq - 25) / (endz ? 125 : 85)));
+        if (lq < (endz ? 175 : 125)) dd[oi + 3] = Math.round(dd[oi + 3] * Math.max(endz ? 0.15 : 0.35, (lq - 25) / (endz ? 150 : 100)));
       }
       ox.putImageData(od, 0, 0);
     } catch (e4) { /* keep as is */ }
     ox.globalCompositeOperation = 'source-atop';
     ox.fillStyle = 'rgba(' + sk.r + ',' + sk.g + ',' + sk.b + ',.24)'; ox.fillRect(0, 0, pw, ph);
-    var eg = ox.createLinearGradient(0, 0, pw, 0); eg.addColorStop(0, 'rgba(30,14,8,.26)'); eg.addColorStop(0.16, 'rgba(30,14,8,0)'); eg.addColorStop(0.84, 'rgba(30,14,8,0)'); eg.addColorStop(1, 'rgba(30,14,8,.26)'); ox.fillStyle = eg; ox.fillRect(0, 0, pw, ph);   // the ring curves away at both sides of the finger   // a little skin colour reflected in the silver
+    var eg = ox.createLinearGradient(0, 0, pw, 0); eg.addColorStop(0, 'rgba(150,118,104,.14)'); eg.addColorStop(0.16, 'rgba(150,118,104,0)'); eg.addColorStop(0.84, 'rgba(150,118,104,0)'); eg.addColorStop(1, 'rgba(150,118,104,.14)'); ox.fillStyle = eg; ox.fillRect(0, 0, pw, ph);   // the ring curves away at both sides of the finger   // a little skin colour reflected in the silver
     // wrap the ring round the finger: the sides turn away and drop, like a cylinder seen from above
     var T = 1.22, drop = pw * 0.17, pad = Math.ceil(drop) + 2, wc = document.createElement('canvas'); wc.width = pw; wc.height = ph + pad * 2;
     var wx = wc.getContext('2d'); wx.imageSmoothingQuality = 'high';
@@ -230,7 +230,7 @@
     var chh = FINGER_MM * mm * 0.5 * 0.98, mx0 = pw / 2 - chh, mx1 = pw / 2 + chh;
     var g1 = wx.createLinearGradient(mx0, 0, mx1, 0); g1.addColorStop(0, 'rgba(0,0,0,0)'); g1.addColorStop(0.012, 'rgba(0,0,0,.95)'); g1.addColorStop(0.03, 'rgba(0,0,0,1)'); g1.addColorStop(0.97, 'rgba(0,0,0,1)'); g1.addColorStop(0.988, 'rgba(0,0,0,.95)'); g1.addColorStop(1, 'rgba(0,0,0,0)');
     wx.globalCompositeOperation = 'destination-in'; wx.fillStyle = g1; wx.fillRect(0, 0, pw, wc.height);
-    var g2 = wx.createLinearGradient(mx0, 0, mx1, 0); g2.addColorStop(0, 'rgba(70,40,28,.24)'); g2.addColorStop(0.12, 'rgba(70,40,28,.1)'); g2.addColorStop(0.3, 'rgba(70,40,28,0)'); g2.addColorStop(0.7, 'rgba(70,40,28,0)'); g2.addColorStop(0.88, 'rgba(70,40,28,.1)'); g2.addColorStop(1, 'rgba(70,40,28,.24)');
+    var g2 = wx.createLinearGradient(mx0, 0, mx1, 0); g2.addColorStop(0, 'rgba(150,118,104,.1)'); g2.addColorStop(0.12, 'rgba(150,118,104,.05)'); g2.addColorStop(0.3, 'rgba(150,118,104,0)'); g2.addColorStop(0.7, 'rgba(150,118,104,0)'); g2.addColorStop(0.88, 'rgba(150,118,104,.05)'); g2.addColorStop(1, 'rgba(150,118,104,.1)');
     wx.globalCompositeOperation = 'source-atop'; wx.fillStyle = g2; wx.fillRect(0, 0, pw, wc.height);
     var rim = wx.createLinearGradient(0, pad, 0, pad + ph);                                                    // the band has thickness: a bright edge on top and a dark rim underneath
     rim.addColorStop(0, 'rgba(255,255,255,.22)'); rim.addColorStop(0.07, 'rgba(255,255,255,0)'); rim.addColorStop(0.86, 'rgba(70,40,28,0)'); rim.addColorStop(1, 'rgba(70,40,28,.2)');
