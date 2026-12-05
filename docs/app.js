@@ -258,10 +258,27 @@
     try {                                                                                                       // the metal must not be brighter than the light in THIS photo allows
       var id2 = wx.getImageData(0, 0, wc.width, wc.height).data, sum = 0, cnt = 0;
       for (var qi = 0; qi < id2.length; qi += 16) if (id2[qi + 3] > 200) { sum += 0.299 * id2[qi] + 0.587 * id2[qi + 1] + 0.114 * id2[qi + 2]; cnt++; }
-      var skl = 0.299 * sk.r + 0.587 * sk.g + 0.114 * sk.b, mean = cnt ? sum / cnt : 0, goal = Math.min(203, skl * 1.1 + 14);
+      var skl = 0.299 * sk.r + 0.587 * sk.g + 0.114 * sk.b, mean = cnt ? sum / cnt : 0, goal = Math.min(203, skl * 1.0 + 40);
       cv.dataset.lum = Math.round(mean) + '/' + Math.round(goal);
       if (mean > goal) { wx.globalCompositeOperation = 'source-atop'; wx.fillStyle = 'rgba(25,15,10,' + Math.min(0.5, 1 - goal / mean).toFixed(3) + ')'; wx.fillRect(0, 0, pw, wc.height); wx.globalCompositeOperation = 'source-over'; }
     } catch (e3) { /* keep as is */ }
+    try {                                                                                                       // white balance and surroundings of THIS photo: a ring in a pink room or under a yellow bulb picks up that cast and a little of what is around it
+      var pxd = pixels(), ar = 0, ag = 0, ab = 0, an = 0, ax, ay;
+      for (ay = 4; ay < H; ay += Math.max(4, Math.floor(H / 40))) for (ax = 4; ax < W; ax += Math.max(4, Math.floor(W / 40))) { var aj = (ay * W + ax) * 4; ar += pxd[aj]; ag += pxd[aj + 1]; ab += pxd[aj + 2]; an++; }
+      ar /= an; ag /= an; ab /= an; var am = Math.max(ar, ag, ab, 1), wbS = 0.2;
+      wx.globalCompositeOperation = 'source-atop'; wx.globalCompositeOperation = 'multiply';
+      wx.fillStyle = 'rgb(' + Math.round(255 * (1 - wbS * (1 - ar / am))) + ',' + Math.round(255 * (1 - wbS * (1 - ag / am))) + ',' + Math.round(255 * (1 - wbS * (1 - ab / am))) + ')';
+      var wbc = document.createElement('canvas'); wbc.width = wc.width; wbc.height = wc.height; var wbx = wbc.getContext('2d'); wbx.drawImage(wc, 0, 0); wbx.globalCompositeOperation = 'source-in'; wbx.fillStyle = wx.fillStyle; wbx.fillRect(0, 0, wbc.width, wbc.height);
+      wx.drawImage(wbc, 0, 0); wx.globalCompositeOperation = 'source-over';
+      var vx2 = Math.cos(rad), vy2 = Math.sin(rad), sm = function (px, py) {
+        var sr = 0, sg = 0, sb = 0, sn = 0, qx, qy; for (qy = -3; qy <= 3; qy += 2) for (qx = -3; qx <= 3; qx += 2) { var xi = Math.max(0, Math.min(W - 1, Math.round(px + qx))), yi = Math.max(0, Math.min(H - 1, Math.round(py + qy))), jj = (yi * W + xi) * 4; sr += pxd[jj]; sg += pxd[jj + 1]; sb += pxd[jj + 2]; sn++; }
+        return [Math.round(sr / sn), Math.round(sg / sn), Math.round(sb / sn)];
+      };
+      var cL = sm(rx - vx2 * chh * 1.5, ry - vy2 * chh * 1.5), cR = sm(rx + vx2 * chh * 1.5, ry + vy2 * chh * 1.5);
+      var eg2 = wx.createLinearGradient(mx0, 0, mx1, 0);                                                      // each shoulder mirrors the surface on its own side, faintly
+      eg2.addColorStop(0, 'rgba(' + cL + ',.12)'); eg2.addColorStop(0.3, 'rgba(' + cL + ',0)'); eg2.addColorStop(0.7, 'rgba(' + cR + ',0)'); eg2.addColorStop(1, 'rgba(' + cR + ',.12)');
+      wx.globalCompositeOperation = 'source-atop'; wx.fillStyle = eg2; wx.fillRect(0, 0, pw, wc.height); wx.globalCompositeOperation = 'source-over';
+    } catch (e5) { /* keep as is */ }
     var mt = document.createElement('canvas'); mt.width = 64; mt.height = 64; var mtx = mt.getContext('2d'), mtd = mtx.createImageData(64, 64);   // fine brushed micro-texture along the band
     for (var mi = 0; mi < mtd.data.length; mi += 4) { var mv = Math.random() < 0.5 ? 0 : 255; mtd.data[mi] = mtd.data[mi + 1] = mtd.data[mi + 2] = mv; mtd.data[mi + 3] = 14; }
     mtx.putImageData(mtd, 0, 0); wx.globalCompositeOperation = 'source-atop'; wx.save(); wx.scale(3.2, 1); wx.fillStyle = wx.createPattern(mt, 'repeat'); wx.fillRect(0, 0, pw / 3.2, wc.height); wx.restore();
@@ -336,7 +353,7 @@
     if (!n) return { r: 180, g: 130, b: 110, light: 1 };
     r = Math.round(r / n); g = Math.round(g / n); b = Math.round(b / n);
     var lum = 0.299 * r + 0.587 * g + 0.114 * b;
-    return { r: r, g: g, b: b, light: Math.max(0.8, Math.min(1.02, 0.55 + lum / 300)) };
+    return { r: r, g: g, b: b, light: Math.max(0.55, Math.min(1.02, 0.34 + lum / 255)) };
   }
 
   /* soft dark patch on the skin under the stone, where the ring lifts off the finger */
