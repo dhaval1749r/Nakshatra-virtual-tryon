@@ -197,7 +197,7 @@
     ctx.translate(rx, ry);
     ctx.rotate(rad);
     contactShadow(mm, s, sel);
-    if (!sel.noband) { ctx.save(); ctx.translate(0, sel.widthMm * (sel.ch / sel.cw) * mm * 0.1); drawBand(mm, sk, metalOf(sel.id), sel.pave); ctx.restore(); }       // the band leaves the stone a little below its middle
+    if (!sel.noband) { ctx.save(); ctx.translate(0, sel.widthMm * (sel.ch / sel.cw) * mm * (sel.plate ? 0.3 : 0.1)); drawBand(mm, sk, metalOf(sel.id), sel.pave, sel.plate ? { w: 2.7, e: 0.1, t: 0.3, b: 1.15, hi: 1 } : null); ctx.restore(); }       // the band leaves the stone a little below its middle
     ctx.rotate((sel.rot || 0) * Math.PI / 180);          // some ring photos are slightly tilted: straighten the stone along the finger
     // the ring photo, matched to the light and skin colour of the customer's photo
     var pw = Math.max(2, Math.round(sel.cw * s)), ph = Math.max(2, Math.round(sel.ch * s));
@@ -340,16 +340,18 @@
   /* The silver band round the finger: a polished round wire that goes across the whole finger and turns round its sides.
      Bright along the top, darker underneath with a little warm skin colour reflected in it, darker where it turns away at the sides,
      with a soft shadow on the skin along it. */
-  function drawBand(mm, sk, M, pave) {
-    var fw = Math.max(24, FINGER_MM * mm), dl = fw * 0.035, half = fw / 2 + dl, w = Math.max(3, (pave ? 2.1 : 1.75) * mm), e = fw * 0.04;
+  function drawBand(mm, sk, M, pave, bo) {
+    bo = bo || {};
+    var fw = Math.max(24, FINGER_MM * mm), dl = fw * 0.035, half = fw / 2 + dl, w = Math.max(3, (bo.w || (pave ? 2.1 : 1.75)) * mm), e = fw * (bo.e || 0.04);
     M = M || [205, 205, 205];
-    var L = sk.light, ch = function (v, k, m, s) { var base = 0.7 * m * v / 195 + 0.3 * v; return Math.round(Math.min(255, (base * (1 - k) + s * k) * L)); };    // the ring's own metal colour, lit like this photo
+    var L = sk.light * (bo.b || 1), ch = function (v, k, m, s) { var base = 0.7 * m * v / 195 + 0.3 * v; return Math.round(Math.min(255, (base * (1 - k) + s * k) * L)); };    // the ring's own metal colour, lit like this photo
     var c = function (v, k) { k = k || 0; return 'rgb(' + [ch(v, k, M[0], sk.r), ch(v, k, M[1], sk.g), ch(v, k, M[2], sk.b)] + ')'; };
     var bw = Math.ceil(half * 2) + 4, bh = Math.ceil(w * 1.8), mid = bh / 2, oc = document.createElement('canvas'); oc.width = bw; oc.height = bh;
     var o = oc.getContext('2d'), x0 = 2, x1 = bw - 2, r = w / 2;
     o.beginPath(); o.moveTo(x0 + r, mid - r); o.lineTo(x1 - r, mid - r); o.arc(x1 - r, mid, r, -Math.PI / 2, Math.PI / 2); o.lineTo(x0 + r, mid + r); o.arc(x0 + r, mid, r, Math.PI / 2, Math.PI * 1.5); o.closePath();
     var g = o.createLinearGradient(0, mid - r, 0, mid + r);
-    g.addColorStop(0, c(255, 0.03)); g.addColorStop(0.14, c(246, 0.05)); g.addColorStop(0.3, c(222, 0.08)); g.addColorStop(0.5, c(170, 0.12)); g.addColorStop(0.7, c(205, 0.16)); g.addColorStop(0.88, c(135, 0.22)); g.addColorStop(1, c(92, 0.26));   // polished metal: bright top, dark middle, light reflected from below
+    g.addColorStop(0, c(255, 0.03)); g.addColorStop(0.14, c(246, 0.05)); g.addColorStop(0.3, c(222, 0.08)); g.addColorStop(0.5, c(170, 0.12)); g.addColorStop(0.7, c(205, 0.16)); g.addColorStop(0.88, c(135, 0.22)); g.addColorStop(1, c(92, 0.26));
+    if (bo.hi) { g = o.createLinearGradient(0, mid - r, 0, mid + r); g.addColorStop(0, c(255, 0.02)); g.addColorStop(0.12, c(250, 0.04)); g.addColorStop(0.28, c(215, 0.06)); g.addColorStop(0.5, c(118, 0.14)); g.addColorStop(0.68, c(196, 0.2)); g.addColorStop(0.86, c(100, 0.26)); g.addColorStop(1, c(55, 0.3)); }   // polished metal: bright top, dark middle, light reflected from below
     o.fillStyle = g; o.fill();
     o.save(); o.clip();
     var ref = o.createLinearGradient(0, mid, 0, mid + r);                                        // warm skin colour reflected in the underside
@@ -361,7 +363,7 @@
     o.fillStyle = gx; o.fillRect(0, 0, bw, bh);
     var sp = o.createLinearGradient(x0, 0, x1, 0);                                               // thin bright reflection along the top of the wire
     sp.addColorStop(0.04, 'rgba(255,255,255,0)'); sp.addColorStop(0.2, 'rgba(255,255,255,.55)'); sp.addColorStop(0.5, 'rgba(255,255,255,.95)'); sp.addColorStop(0.8, 'rgba(255,255,255,.55)'); sp.addColorStop(0.96, 'rgba(255,255,255,0)');
-    o.strokeStyle = sp; o.lineCap = 'round'; o.lineWidth = Math.max(1, w * 0.13);
+    o.strokeStyle = sp; o.lineCap = 'round'; o.lineWidth = Math.max(1, w * (bo.hi ? 0.2 : 0.13));
     o.beginPath(); o.moveTo(x0 + r, mid - r * 0.45); o.lineTo(x1 - r, mid - r * 0.45); o.stroke();
     if (pave) {                                                                                    // small white stones set along the band, squeezed where the band turns away
       var sr = r * 0.62, step = sr * 2.15;
@@ -385,7 +387,7 @@
     curve(w * 0.55); ctx.strokeStyle = 'rgba(50,25,15,.26)'; ctx.stroke();
     ctx.restore();
     var n = bw - 4;                                                                               // the wire itself, bent so its two sides curve down round the finger
-    for (var i = 0; i < n; i++) { var xf = (i - n / 2) / (n / 2); var th = 1 - 0.24 * xf * xf; ctx.drawImage(oc, i + 2, 0, 1, bh, -half + i * (half * 2 / n), e * xf * xf - mid * th, half * 2 / n + 0.6, bh * th); }   // a little thinner towards the sides
+    for (var i = 0; i < n; i++) { var xf = (i - n / 2) / (n / 2); var th = 1 - (bo.t || 0.24) * xf * xf; ctx.drawImage(oc, i + 2, 0, 1, bh, -half + i * (half * 2 / n), e * xf * xf - mid * th, half * 2 / n + 0.6, bh * th); }   // a little thinner towards the sides
   }
 
   /* ---- quick preview on the device: MediaPipe Hands finds the finger (files bundled in vendor/hands) ---- */
