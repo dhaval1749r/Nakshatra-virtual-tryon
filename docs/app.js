@@ -197,7 +197,7 @@
     ctx.translate(rx, ry);
     ctx.rotate(rad);
     contactShadow(mm, s, sel);
-    if (!sel.noband) { ctx.save(); ctx.translate(0, sel.widthMm * (sel.ch / sel.cw) * mm * (sel.plate ? 0.3 : 0.1)); drawBand(mm, sk, metalOf(sel.id), sel.pave, sel.plate ? { w: 2.7, e: 0.1, t: 0.3, b: 1.15, hi: 1 } : null); ctx.restore(); }       // the band leaves the stone a little below its middle
+    if (!sel.noband) { ctx.save(); ctx.translate(0, sel.widthMm * (sel.ch / sel.cw) * mm * (sel.plate ? 0.2 : 0.1)); drawBand(mm, sk, metalOf(sel.id), sel.pave, sel.plate ? { w: 2.7, e: 0.1, t: 0.3, b: 1.15, hi: 1 } : null); ctx.restore(); }       // the band leaves the stone a little below its middle
     ctx.rotate((sel.rot || 0) * Math.PI / 180);          // some ring photos are slightly tilted: straighten the stone along the finger
     // the ring photo, matched to the light and skin colour of the customer's photo
     var pw = Math.max(2, Math.round(sel.cw * s)), ph = Math.max(2, Math.round(sel.ch * s));
@@ -215,14 +215,24 @@
       var bo = document.createElement('canvas'); bo.width = pw; bo.height = ph; var bx2 = bo.getContext('2d');   // unsharp mask: bring back the diamond/metal detail the shrinking softened
       bx2.putImageData(od, 0, 0); var b1 = document.createElement('canvas'); b1.width = pw; b1.height = ph; var b1x = b1.getContext('2d'); b1x.filter = 'blur(1.1px)'; b1x.drawImage(bo, 0, 0); b1x.filter = 'none';
       var bd = b1x.getImageData(0, 0, pw, ph).data;
-      for (var si = 0; si < dd.length; si += 4) { if (dd[si + 3] < 40) continue; for (var sc = 0; sc < 3; sc++) { var sv = dd[si + sc] + 0.7 * (dd[si + sc] - bd[si + sc]); dd[si + sc] = sv < 0 ? 0 : sv > 255 ? 255 : sv; } }
+      var b2c = document.createElement('canvas'); b2c.width = pw; b2c.height = ph; var b2x = b2c.getContext('2d'); b2x.filter = 'blur(3.2px)'; b2x.drawImage(bo, 0, 0); b2x.filter = 'none';
+      var bd2 = b2x.getImageData(0, 0, pw, ph).data;                                                              // local contrast: facets and engraving get depth, like a real macro photo
+      for (var si = 0; si < dd.length; si += 4) { if (dd[si + 3] < 40) continue; for (var sc = 0; sc < 3; sc++) { var sv = dd[si + sc] + 0.7 * (dd[si + sc] - bd[si + sc]) + 0.4 * (dd[si + sc] - bd2[si + sc]); dd[si + sc] = sv < 0 ? 0 : sv > 255 ? 255 : sv; } }
       ox.putImageData(od, 0, 0);
+      var gl = 0, ld = function (p) { return 0.299 * dd[p] + 0.587 * dd[p + 1] + 0.114 * dd[p + 2]; };           // each diamond gets its own tiny glint and a hint of fire, instead of a flat white patch
+      for (var gy = 3; gy < ph - 3 && gl < 260; gy += 2) for (var gx2 = 3; gx2 < pw - 3 && gl < 260; gx2 += 2) {
+        var gp = (gy * pw + gx2) * 4; if (dd[gp + 3] < 200) continue; var gv2 = ld(gp); if (gv2 < 226) continue;
+        var nb = (ld(gp - 12) + ld(gp + 12) + ld(gp - 4 * pw * 3) + ld(gp + 4 * pw * 3)) / 4; if (gv2 - nb < 26) continue;
+        if (((gx2 * 7 + gy * 13) % 3) !== 0) continue; gl++;
+        var rg = ox.createRadialGradient(gx2, gy, 0, gx2, gy, 1.9); rg.addColorStop(0, 'rgba(255,255,255,.6)'); rg.addColorStop(1, 'rgba(255,255,255,0)'); ox.fillStyle = rg; ox.fillRect(gx2 - 2, gy - 2, 4, 4);
+        ox.fillStyle = (gl % 2 ? 'rgba(255,205,185,.22)' : 'rgba(185,215,255,.22)'); ox.fillRect(gx2 + 1, gy, 1, 1);
+      }
     } catch (e4) { /* keep as is */ }
     ox.globalCompositeOperation = 'source-atop';
     ox.fillStyle = 'rgba(' + sk.r + ',' + sk.g + ',' + sk.b + ',.11)'; ox.fillRect(0, 0, pw, ph);
     var eg = ox.createLinearGradient(0, 0, pw, 0); eg.addColorStop(0, 'rgba(80,60,52,.2)'); eg.addColorStop(0.16, 'rgba(80,60,52,0)'); eg.addColorStop(0.84, 'rgba(80,60,52,0)'); eg.addColorStop(1, 'rgba(80,60,52,.2)'); ox.fillStyle = eg; ox.fillRect(0, 0, pw, ph);   // the ring curves away at both sides of the finger   // a little skin colour reflected in the silver
     // wrap the ring round the finger: the sides turn away and drop, like a cylinder seen from above
-    var T = sel.plate ? 0.85 : sel.face ? 1.42 : 1.22, drop = pw * (sel.plate ? 0.07 : sel.face ? 0.235 : 0.185), pad = Math.ceil(drop) + 2, wc = document.createElement('canvas'); wc.width = pw; wc.height = ph + pad * 2;
+    var T = sel.plate ? 1.0 : sel.face ? 1.42 : 1.22, drop = pw * (sel.plate ? 0.11 : sel.face ? 0.235 : 0.185), pad = Math.ceil(drop) + 2, wc = document.createElement('canvas'); wc.width = pw; wc.height = ph + pad * 2;
     var wx = wc.getContext('2d'); wx.imageSmoothingQuality = 'high';
     var sT = Math.sin(T), cT = 1 - Math.cos(T);
     for (var ci = 0; ci < pw; ci++) {
@@ -240,10 +250,10 @@
     rim.addColorStop(0, 'rgba(255,255,255,.22)'); rim.addColorStop(0.07, 'rgba(255,255,255,0)'); rim.addColorStop(0.86, 'rgba(70,40,28,0)'); rim.addColorStop(1, 'rgba(70,40,28,.3)');
     wx.fillStyle = rim; wx.fillRect(0, 0, pw, wc.height);
     var sheen = wx.createLinearGradient(0, pad, 0, pad + ph);                                                  // polished metal: bright top reflection, darker middle, bright bounce low down
-    sheen.addColorStop(0, 'rgba(255,255,255,.28)'); sheen.addColorStop(0.18, 'rgba(255,255,255,0)'); sheen.addColorStop(0.5, 'rgba(40,30,28,.12)'); sheen.addColorStop(0.76, 'rgba(255,255,255,.14)'); sheen.addColorStop(1, 'rgba(255,255,255,0)');
+    sheen.addColorStop(0, 'rgba(255,255,255,.17)'); sheen.addColorStop(0.18, 'rgba(255,255,255,0)'); sheen.addColorStop(0.5, 'rgba(40,30,28,.12)'); sheen.addColorStop(0.76, 'rgba(255,255,255,.08)'); sheen.addColorStop(1, 'rgba(255,255,255,0)');
     wx.fillStyle = sheen; wx.fillRect(0, 0, pw, wc.height);
     var hs = wx.createLinearGradient(mx0, 0, mx1, 0);                                                          // light running across the curved metal: a soft glint on each shoulder, darker where the band turns away
-    hs.addColorStop(0, 'rgba(255,255,255,0)'); hs.addColorStop(0.2, 'rgba(255,255,255,.30)'); hs.addColorStop(0.34, 'rgba(255,255,255,0)'); hs.addColorStop(0.5, 'rgba(0,0,0,.09)'); hs.addColorStop(0.66, 'rgba(255,255,255,0)'); hs.addColorStop(0.8, 'rgba(255,255,255,.22)'); hs.addColorStop(1, 'rgba(255,255,255,0)');
+    hs.addColorStop(0, 'rgba(255,255,255,0)'); hs.addColorStop(0.2, 'rgba(255,255,255,.14)'); hs.addColorStop(0.34, 'rgba(255,255,255,0)'); hs.addColorStop(0.5, 'rgba(0,0,0,.09)'); hs.addColorStop(0.66, 'rgba(255,255,255,0)'); hs.addColorStop(0.8, 'rgba(255,255,255,.10)'); hs.addColorStop(1, 'rgba(255,255,255,0)');
     wx.globalCompositeOperation = 'source-atop'; wx.fillStyle = hs; wx.fillRect(0, 0, pw, wc.height);
     try {                                                                                                       // the metal must not be brighter than the light in THIS photo allows
       var id2 = wx.getImageData(0, 0, wc.width, wc.height).data, sum = 0, cnt = 0;
@@ -252,6 +262,9 @@
       cv.dataset.lum = Math.round(mean) + '/' + Math.round(goal);
       if (mean > goal) { wx.globalCompositeOperation = 'source-atop'; wx.fillStyle = 'rgba(25,15,10,' + Math.min(0.5, 1 - goal / mean).toFixed(3) + ')'; wx.fillRect(0, 0, pw, wc.height); wx.globalCompositeOperation = 'source-over'; }
     } catch (e3) { /* keep as is */ }
+    var mt = document.createElement('canvas'); mt.width = 64; mt.height = 64; var mtx = mt.getContext('2d'), mtd = mtx.createImageData(64, 64);   // fine brushed micro-texture along the band
+    for (var mi = 0; mi < mtd.data.length; mi += 4) { var mv = Math.random() < 0.5 ? 0 : 255; mtd.data[mi] = mtd.data[mi + 1] = mtd.data[mi + 2] = mv; mtd.data[mi + 3] = 14; }
+    mtx.putImageData(mtd, 0, 0); wx.globalCompositeOperation = 'source-atop'; wx.save(); wx.scale(3.2, 1); wx.fillStyle = wx.createPattern(mt, 'repeat'); wx.fillRect(0, 0, pw / 3.2, wc.height); wx.restore();
     var gr = document.createElement('canvas'); gr.width = gr.height = 96; var gx = gr.getContext('2d'), gd = gx.createImageData(96, 96);   // a little grain, like the rest of the photo
     for (var gi = 0; gi < gd.data.length; gi += 4) { var gv = Math.random() < 0.5 ? 0 : 255; gd.data[gi] = gd.data[gi + 1] = gd.data[gi + 2] = gv; gd.data[gi + 3] = 20; }
     gx.putImageData(gd, 0, 0); wx.globalCompositeOperation = 'source-atop'; wx.fillStyle = wx.createPattern(gr, 'repeat'); wx.fillRect(0, 0, pw, wc.height);   // grain on the ring only, never on the skin around it
