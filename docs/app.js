@@ -258,7 +258,7 @@
     try {                                                                                                       // the metal must not be brighter than the light in THIS photo allows
       var id2 = wx.getImageData(0, 0, wc.width, wc.height).data, sum = 0, cnt = 0;
       for (var qi = 0; qi < id2.length; qi += 16) if (id2[qi + 3] > 200) { sum += 0.299 * id2[qi] + 0.587 * id2[qi + 1] + 0.114 * id2[qi + 2]; cnt++; }
-      var skl = 0.299 * sk.r + 0.587 * sk.g + 0.114 * sk.b, mean = cnt ? sum / cnt : 0, goal = Math.min(203, skl * 1.0 + 40);
+      var skl = 0.299 * sk.r + 0.587 * sk.g + 0.114 * sk.b, mean = cnt ? sum / cnt : 0, goal = Math.min(188, skl * 0.95 + 30);
       cv.dataset.lum = Math.round(mean) + '/' + Math.round(goal);
       if (mean > goal) { wx.globalCompositeOperation = 'source-atop'; wx.fillStyle = 'rgba(25,15,10,' + Math.min(0.5, 1 - goal / mean).toFixed(3) + ')'; wx.fillRect(0, 0, pw, wc.height); wx.globalCompositeOperation = 'source-over'; }
     } catch (e3) { /* keep as is */ }
@@ -285,6 +285,12 @@
     var gr = document.createElement('canvas'); gr.width = gr.height = 96; var gx = gr.getContext('2d'), gd = gx.createImageData(96, 96);   // a little grain, like the rest of the photo
     for (var gi = 0; gi < gd.data.length; gi += 4) { var gv = Math.random() < 0.5 ? 0 : 255; gd.data[gi] = gd.data[gi + 1] = gd.data[gi + 2] = gv; gd.data[gi + 3] = 20; }
     gx.putImageData(gd, 0, 0); wx.globalCompositeOperation = 'source-atop'; wx.fillStyle = wx.createPattern(gr, 'repeat'); wx.fillRect(0, 0, pw, wc.height);   // grain on the ring only, never on the skin around it
+    wx.globalCompositeOperation = 'source-atop';                                                               // the band's rolled edge where it turns round the finger: a thin lit rim just inside each end
+    var re = wx.createLinearGradient(mx0, 0, mx1, 0), rk = 0.035;
+    re.addColorStop(0, 'rgba(255,255,255,0)'); re.addColorStop(rk * 0.6, 'rgba(255,255,255,.22)'); re.addColorStop(rk * 1.6, 'rgba(255,255,255,0)'); re.addColorStop(1 - rk * 1.6, 'rgba(255,255,255,0)'); re.addColorStop(1 - rk * 0.6, 'rgba(255,255,255,.16)'); re.addColorStop(1, 'rgba(255,255,255,0)');
+    wx.fillStyle = re; wx.fillRect(0, 0, pw, wc.height);
+    var fe = document.createElement('canvas'); fe.width = wc.width; fe.height = wc.height; fe.getContext('2d').drawImage(wc, 0, 0);   // no hard cut-out edge: the outline is feathered by under a pixel
+    wx.globalCompositeOperation = 'destination-in'; wx.filter = 'blur(' + Math.max(0.5, Math.min(1.1, pw / 420)).toFixed(2) + 'px)'; wx.drawImage(fe, 0, 0); wx.filter = 'none';
     wx.globalCompositeOperation = 'source-over';
     ctx.save(); ctx.beginPath(); ctx.rect(-chh * 1.0, -ph * 3, chh * 2.0, ph * 6); ctx.clip();               // shadows only fall on the finger, never on the background beside it
     var sh = document.createElement('canvas'); sh.width = wc.width; sh.height = wc.height; var sx = sh.getContext('2d');
@@ -292,6 +298,7 @@
     sx.fillStyle = 'rgb(' + Math.round(sk.r * 0.58) + ',' + Math.round(sk.g * 0.46) + ',' + Math.round(sk.b * 0.4) + ')'; sx.fillRect(0, 0, sh.width, sh.height);
     ctx.globalCompositeOperation = 'multiply';
     ctx.filter = 'blur(' + (2.4 * mm).toFixed(1) + 'px)'; ctx.globalAlpha = 0.58; ctx.drawImage(sh, -pw / 2, -ph / 2 - pad + 1.0 * mm);     // wide soft shade where the ring presses on the finger
+    ctx.filter = 'blur(' + (5.5 * mm).toFixed(1) + 'px)'; ctx.globalAlpha = 0.2; ctx.drawImage(sh, -pw / 2, -ph / 2 - pad + 1.6 * mm);        // skin occlusion: the finger is a little darker all round the ring
     ctx.filter = 'blur(' + (0.7 * mm).toFixed(1) + 'px)'; ctx.globalAlpha = 0.6; ctx.drawImage(sh, -pw / 2, -ph / 2 - pad + 0.4 * mm);       // tight contact shadow
     ctx.filter = 'blur(' + (0.5 * mm).toFixed(1) + 'px)'; ctx.globalAlpha = 0.22; ctx.drawImage(sh, -pw / 2, -ph / 2 - pad - 0.35 * mm);    // a little shade above the ring too, where the skin bulges against it
     // the ring presses into the finger: a soft crease in the skin right under the band (and a fainter one above), running all the way across the finger
