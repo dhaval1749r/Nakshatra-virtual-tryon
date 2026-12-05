@@ -232,7 +232,7 @@
     }
     // the ring goes round the finger: whatever sticks out past the finger's edge is cut away, and it turns dark as it rolls away at the sides
     var chh = FINGER_MM * mm * 0.5 * 0.98, mx0 = pw / 2 - chh, mx1 = pw / 2 + chh;
-    var g1 = wx.createLinearGradient(mx0, 0, mx1, 0); g1.addColorStop(0, 'rgba(0,0,0,0)'); g1.addColorStop(0.012, 'rgba(0,0,0,.95)'); g1.addColorStop(0.03, 'rgba(0,0,0,1)'); g1.addColorStop(0.97, 'rgba(0,0,0,1)'); g1.addColorStop(0.988, 'rgba(0,0,0,.95)'); g1.addColorStop(1, 'rgba(0,0,0,0)');
+    var g1 = wx.createLinearGradient(mx0, 0, mx1, 0); g1.addColorStop(0, 'rgba(0,0,0,0)'); g1.addColorStop(0.018, 'rgba(0,0,0,.9)'); g1.addColorStop(0.055, 'rgba(0,0,0,1)'); g1.addColorStop(0.945, 'rgba(0,0,0,1)'); g1.addColorStop(0.982, 'rgba(0,0,0,.9)'); g1.addColorStop(1, 'rgba(0,0,0,0)');
     wx.globalCompositeOperation = 'destination-in'; wx.fillStyle = g1; wx.fillRect(0, 0, pw, wc.height);
     var g2 = wx.createLinearGradient(mx0, 0, mx1, 0); g2.addColorStop(0, 'rgba(80,60,52,.17)'); g2.addColorStop(0.12, 'rgba(80,60,52,.07)'); g2.addColorStop(0.3, 'rgba(80,60,52,0)'); g2.addColorStop(0.7, 'rgba(80,60,52,0)'); g2.addColorStop(0.88, 'rgba(80,60,52,.07)'); g2.addColorStop(1, 'rgba(80,60,52,.17)');
     wx.globalCompositeOperation = 'source-atop'; wx.fillStyle = g2; wx.fillRect(0, 0, pw, wc.height);
@@ -242,6 +242,9 @@
     var sheen = wx.createLinearGradient(0, pad, 0, pad + ph);                                                  // polished metal: bright top reflection, darker middle, bright bounce low down
     sheen.addColorStop(0, 'rgba(255,255,255,.28)'); sheen.addColorStop(0.18, 'rgba(255,255,255,0)'); sheen.addColorStop(0.5, 'rgba(40,30,28,.12)'); sheen.addColorStop(0.76, 'rgba(255,255,255,.14)'); sheen.addColorStop(1, 'rgba(255,255,255,0)');
     wx.fillStyle = sheen; wx.fillRect(0, 0, pw, wc.height);
+    var hs = wx.createLinearGradient(mx0, 0, mx1, 0);                                                          // light running across the curved metal: a soft glint on each shoulder, darker where the band turns away
+    hs.addColorStop(0, 'rgba(255,255,255,0)'); hs.addColorStop(0.2, 'rgba(255,255,255,.30)'); hs.addColorStop(0.34, 'rgba(255,255,255,0)'); hs.addColorStop(0.5, 'rgba(0,0,0,.09)'); hs.addColorStop(0.66, 'rgba(255,255,255,0)'); hs.addColorStop(0.8, 'rgba(255,255,255,.22)'); hs.addColorStop(1, 'rgba(255,255,255,0)');
+    wx.globalCompositeOperation = 'source-atop'; wx.fillStyle = hs; wx.fillRect(0, 0, pw, wc.height);
     try {                                                                                                       // the metal must not be brighter than the light in THIS photo allows
       var id2 = wx.getImageData(0, 0, wc.width, wc.height).data, sum = 0, cnt = 0;
       for (var qi = 0; qi < id2.length; qi += 16) if (id2[qi + 3] > 200) { sum += 0.299 * id2[qi] + 0.587 * id2[qi + 1] + 0.114 * id2[qi + 2]; cnt++; }
