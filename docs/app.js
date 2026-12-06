@@ -203,7 +203,7 @@
     var pw = Math.max(2, Math.round(sel.cw * s)), ph = Math.max(2, Math.round(sel.ch * s));
     var oc = document.createElement('canvas'); oc.width = pw; oc.height = ph;
     var ox = oc.getContext('2d'); ox.imageSmoothingQuality = 'high';
-    ox.filter = 'brightness(' + sk.light.toFixed(3) + ') contrast(1.26) saturate(.78) blur(' + Math.max(0.15, Math.min(0.5, pw / 480)).toFixed(2) + 'px)';   // as soft as the rest of the photo
+    ox.filter = 'brightness(' + Math.min(1.08, sk.light * 1.12).toFixed(3) + ') contrast(1.42) saturate(.9) blur(' + Math.max(0.15, Math.min(0.5, pw / 480)).toFixed(2) + 'px)';   // as soft as the rest of the photo
     ox.drawImage(img, 0, 0, pw, ph); ox.filter = 'none';
     try {                                                                                                       // the darkest bits of the ring photo (ragged gaps between the shoulders) are see-through: skin shows there, not black
       var od = ox.getImageData(0, 0, pw, ph), dd = od.data, lq;
@@ -258,7 +258,7 @@
     try {                                                                                                       // the metal must not be brighter than the light in THIS photo allows
       var id2 = wx.getImageData(0, 0, wc.width, wc.height).data, sum = 0, cnt = 0;
       for (var qi = 0; qi < id2.length; qi += 16) if (id2[qi + 3] > 200) { sum += 0.299 * id2[qi] + 0.587 * id2[qi + 1] + 0.114 * id2[qi + 2]; cnt++; }
-      var skl = 0.299 * sk.r + 0.587 * sk.g + 0.114 * sk.b, mean = cnt ? sum / cnt : 0, goal = Math.max(100, Math.min(165, skl * 0.85 + 22));
+      var skl = 0.299 * sk.r + 0.587 * sk.g + 0.114 * sk.b, mean = cnt ? sum / cnt : 0, goal = Math.max(120, Math.min(190, skl * 0.85 + 45));
       cv.dataset.lum = Math.round(mean) + '/' + Math.round(goal);
       if (mean > goal) { wx.globalCompositeOperation = 'source-atop'; wx.fillStyle = 'rgba(25,15,10,' + Math.min(0.5, 1 - goal / mean).toFixed(3) + ')'; wx.fillRect(0, 0, pw, wc.height); wx.globalCompositeOperation = 'source-over'; }
     } catch (e3) { /* keep as is */ }
@@ -295,6 +295,9 @@
     var bu = document.createElement('canvas'); bu.width = wc.width; bu.height = wc.height; var bux = bu.getContext('2d');
     bux.drawImage(wc, 0, 0); bux.globalCompositeOperation = 'destination-out'; bux.drawImage(wc, 0, bt); bux.globalCompositeOperation = 'source-in'; bux.fillStyle = 'rgba(255,255,255,1)'; bux.fillRect(0, 0, bu.width, bu.height);
     wx.globalAlpha = 0.3; wx.drawImage(bu, 0, 0); wx.globalAlpha = 1; wx.globalCompositeOperation = 'source-over';
+    var spg = wx.createLinearGradient(mx0, pad, mx1, pad + ph);   // polished silver: a soft bright sweep and a darker reflected zone across the curve, so it reads as metal not grey paint
+    spg.addColorStop(0, 'rgba(255,255,255,0)'); spg.addColorStop(0.18, 'rgba(255,255,255,.30)'); spg.addColorStop(0.34, 'rgba(255,255,255,0)'); spg.addColorStop(0.62, 'rgba(40,30,28,.16)'); spg.addColorStop(0.8, 'rgba(255,255,255,.22)'); spg.addColorStop(1, 'rgba(255,255,255,0)');
+    wx.globalCompositeOperation = 'source-atop'; wx.fillStyle = spg; wx.fillRect(0, 0, pw, wc.height); wx.globalCompositeOperation = 'source-over';
     var fe = document.createElement('canvas'); fe.width = wc.width; fe.height = wc.height; fe.getContext('2d').drawImage(wc, 0, 0);   // no hard cut-out edge: the outline is feathered by under a pixel
     wx.globalCompositeOperation = 'destination-in'; wx.filter = 'blur(' + Math.max(0.5, Math.min(1.1, pw / 420)).toFixed(2) + 'px)'; wx.drawImage(fe, 0, 0); wx.filter = 'none';
     wx.globalCompositeOperation = 'source-over';
