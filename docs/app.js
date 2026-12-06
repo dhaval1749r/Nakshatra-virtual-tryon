@@ -289,6 +289,12 @@
     var re = wx.createLinearGradient(mx0, 0, mx1, 0), rk = 0.035;
     re.addColorStop(0, 'rgba(255,255,255,0)'); re.addColorStop(rk * 0.6, 'rgba(255,255,255,.22)'); re.addColorStop(rk * 1.6, 'rgba(255,255,255,0)'); re.addColorStop(1 - rk * 1.6, 'rgba(255,255,255,0)'); re.addColorStop(1 - rk * 0.6, 'rgba(255,255,255,.16)'); re.addColorStop(1, 'rgba(255,255,255,0)');
     wx.fillStyle = re; wx.fillRect(0, 0, pw, wc.height);
+    var bt = Math.max(1, Math.round(0.28 * mm)), bv = document.createElement('canvas'); bv.width = wc.width; bv.height = wc.height; var bvx = bv.getContext('2d');   // polished bevel: a bright chamfer along the top edge, a deep one along the underside, so the metal has real thickness
+    bvx.drawImage(wc, 0, 0); bvx.globalCompositeOperation = 'destination-out'; bvx.drawImage(wc, 0, -bt); bvx.globalCompositeOperation = 'source-in'; bvx.fillStyle = 'rgba(45,34,30,1)'; bvx.fillRect(0, 0, bv.width, bv.height);
+    wx.globalCompositeOperation = 'source-atop'; wx.globalAlpha = 0.34; wx.drawImage(bv, 0, 0);
+    var bu = document.createElement('canvas'); bu.width = wc.width; bu.height = wc.height; var bux = bu.getContext('2d');
+    bux.drawImage(wc, 0, 0); bux.globalCompositeOperation = 'destination-out'; bux.drawImage(wc, 0, bt); bux.globalCompositeOperation = 'source-in'; bux.fillStyle = 'rgba(255,255,255,1)'; bux.fillRect(0, 0, bu.width, bu.height);
+    wx.globalAlpha = 0.3; wx.drawImage(bu, 0, 0); wx.globalAlpha = 1; wx.globalCompositeOperation = 'source-over';
     var fe = document.createElement('canvas'); fe.width = wc.width; fe.height = wc.height; fe.getContext('2d').drawImage(wc, 0, 0);   // no hard cut-out edge: the outline is feathered by under a pixel
     wx.globalCompositeOperation = 'destination-in'; wx.filter = 'blur(' + Math.max(0.5, Math.min(1.1, pw / 420)).toFixed(2) + 'px)'; wx.drawImage(fe, 0, 0); wx.filter = 'none';
     wx.globalCompositeOperation = 'source-over';
