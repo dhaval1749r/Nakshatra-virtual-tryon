@@ -197,13 +197,13 @@
     ctx.translate(rx, ry);
     ctx.rotate(rad);
     contactShadow(mm, s, sel);
-    if (!sel.noband) { ctx.save(); ctx.translate(0, sel.widthMm * (sel.ch / sel.cw) * mm * (sel.plate ? 0.2 : 0.1)); drawBand(mm, sk, metalOf(sel.id), sel.pave, sel.plate ? { w: 2.7, e: 0.1, t: 0.3, b: 1.15, hi: 1 } : null); ctx.restore(); }       // the band leaves the stone a little below its middle
+    if (!sel.noband) { ctx.save(); ctx.translate(0, sel.widthMm * (sel.ch / sel.cw) * mm * (sel.plate ? 0.2 : 0.1)); drawBand(mm, sk, metalOf(sel.id), sel.pave, sel.plate ? { w: 2.1, e: 0.1, t: 0.3, b: 0.95, hi: 1 } : null); ctx.restore(); }       // the band leaves the stone a little below its middle
     ctx.rotate((sel.rot || 0) * Math.PI / 180);          // some ring photos are slightly tilted: straighten the stone along the finger
     // the ring photo, matched to the light and skin colour of the customer's photo
     var pw = Math.max(2, Math.round(sel.cw * s)), ph = Math.max(2, Math.round(sel.ch * s));
     var oc = document.createElement('canvas'); oc.width = pw; oc.height = ph;
     var ox = oc.getContext('2d'); ox.imageSmoothingQuality = 'high';
-    ox.filter = 'brightness(' + sk.light.toFixed(3) + ') contrast(1.1) saturate(.9) blur(' + Math.max(0.3, Math.min(0.8, pw / 300)).toFixed(2) + 'px)';   // as soft as the rest of the photo
+    ox.filter = 'brightness(' + sk.light.toFixed(3) + ') contrast(1.1) saturate(.9) blur(' + Math.max(0.15, Math.min(0.5, pw / 480)).toFixed(2) + 'px)';   // as soft as the rest of the photo
     ox.drawImage(img, 0, 0, pw, ph); ox.filter = 'none';
     try {                                                                                                       // the darkest bits of the ring photo (ragged gaps between the shoulders) are see-through: skin shows there, not black
       var od = ox.getImageData(0, 0, pw, ph), dd = od.data, lq;
@@ -217,7 +217,7 @@
       var bd = b1x.getImageData(0, 0, pw, ph).data;
       var b2c = document.createElement('canvas'); b2c.width = pw; b2c.height = ph; var b2x = b2c.getContext('2d'); b2x.filter = 'blur(3.2px)'; b2x.drawImage(bo, 0, 0); b2x.filter = 'none';
       var bd2 = b2x.getImageData(0, 0, pw, ph).data;                                                              // local contrast: facets and engraving get depth, like a real macro photo
-      for (var si = 0; si < dd.length; si += 4) { if (dd[si + 3] < 40) continue; for (var sc = 0; sc < 3; sc++) { var sv = dd[si + sc] + 0.7 * (dd[si + sc] - bd[si + sc]) + 0.4 * (dd[si + sc] - bd2[si + sc]); dd[si + sc] = sv < 0 ? 0 : sv > 255 ? 255 : sv; } }
+      for (var si = 0; si < dd.length; si += 4) { if (dd[si + 3] < 40) continue; for (var sc = 0; sc < 3; sc++) { var sv = dd[si + sc] + 0.95 * (dd[si + sc] - bd[si + sc]) + 0.5 * (dd[si + sc] - bd2[si + sc]); dd[si + sc] = sv < 0 ? 0 : sv > 255 ? 255 : sv; } }
       ox.putImageData(od, 0, 0);
       var gl = 0, ld = function (p) { return 0.299 * dd[p] + 0.587 * dd[p + 1] + 0.114 * dd[p + 2]; };           // each diamond gets its own tiny glint and a hint of fire, instead of a flat white patch
       for (var gy = 3; gy < ph - 3 && gl < 260; gy += 2) for (var gx2 = 3; gx2 < pw - 3 && gl < 260; gx2 += 2) {
