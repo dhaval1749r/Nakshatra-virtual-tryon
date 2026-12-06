@@ -295,6 +295,10 @@
     var bu = document.createElement('canvas'); bu.width = wc.width; bu.height = wc.height; var bux = bu.getContext('2d');
     bux.drawImage(wc, 0, 0); bux.globalCompositeOperation = 'destination-out'; bux.drawImage(wc, 0, bt); bux.globalCompositeOperation = 'source-in'; bux.fillStyle = 'rgba(255,255,255,1)'; bux.fillRect(0, 0, bu.width, bu.height);
     wx.globalAlpha = 0.3; wx.drawImage(bu, 0, 0); wx.globalAlpha = 1; wx.globalCompositeOperation = 'source-over';
+    var sb = Math.max(2, Math.round(1.3 * mm)), sc2 = document.createElement('canvas'); sc2.width = wc.width; sc2.height = wc.height; var scx = sc2.getContext('2d');   // the skin hugs the lower edge of the band: the last millimetre of metal takes on the finger's own colour, so the ring sits in the skin rather than on it
+    scx.drawImage(wc, 0, 0); scx.globalCompositeOperation = 'destination-out'; scx.drawImage(wc, 0, -sb); scx.globalCompositeOperation = 'source-in';
+    var sg2 = scx.createLinearGradient(0, 0, 0, sc2.height); sg2.addColorStop(0, 'rgba(' + sk.r + ',' + sk.g + ',' + sk.b + ',.36)'); sg2.addColorStop(1, 'rgba(' + sk.r + ',' + sk.g + ',' + sk.b + ',.36)'); scx.fillStyle = sg2; scx.fillRect(0, 0, sc2.width, sc2.height);
+    wx.globalCompositeOperation = 'source-atop'; wx.filter = 'blur(' + (0.5 * mm).toFixed(2) + 'px)'; wx.drawImage(sc2, 0, 0); wx.filter = 'none'; wx.globalCompositeOperation = 'source-over';
     var fe = document.createElement('canvas'); fe.width = wc.width; fe.height = wc.height; fe.getContext('2d').drawImage(wc, 0, 0);   // no hard cut-out edge: the outline is feathered by under a pixel
     wx.globalCompositeOperation = 'destination-in'; wx.filter = 'blur(' + Math.max(0.5, Math.min(1.1, pw / 420)).toFixed(2) + 'px)'; wx.drawImage(fe, 0, 0); wx.filter = 'none';
     wx.globalCompositeOperation = 'source-over';
