@@ -316,13 +316,13 @@
     pinch(drop + ph * 0.37 + 0.55 * mm, ph * 0.5 + 0.55 * mm, 0.42, 0.6, 0.5);
     pinch(drop - ph * 0.37 - 0.4 * mm, -ph * 0.5 - 0.4 * mm, 0.16, 0.5, 0.5);
     ctx.filter = 'none'; ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-    var xt = Math.max(2, Math.min(7, Math.round((sel.plate ? 0.4 : 0.6) * mm))), xl = Math.min(1, 0.6 + sk.light * 0.45);   // band thickness: the ring's own silhouette extruded a little downwards, lit on the near side and dark underneath, so the band has a visible polished edge round the finger
+    var xt = Math.max(2, Math.min(7, Math.round((sel.plate ? 0.35 : 0.5) * mm))), xl = Math.min(1, 0.6 + sk.light * 0.45);   // band thickness: the ring's own silhouette extruded a little downwards, lit on the near side and dark underneath, so the band has a visible polished edge round the finger
     for (var xk = xt; xk >= 1; xk--) {
       var xf = (xk - 1) / Math.max(1, xt - 1), xv = Math.round((168 - 100 * xf) * xl), xc = document.createElement('canvas'); xc.width = wc.width; xc.height = wc.height;
       var xx = xc.getContext('2d'); xx.drawImage(wc, 0, 0); xx.globalCompositeOperation = 'source-in'; xx.fillStyle = 'rgb(' + xv + ',' + Math.round(xv * 0.96) + ',' + Math.round(xv * 0.92) + ')'; xx.fillRect(0, 0, xc.width, xc.height);
-      ctx.globalAlpha = 0.92; ctx.drawImage(xc, -pw / 2, -ph / 2 - pad + xk); ctx.globalAlpha = 1;
+      ctx.globalAlpha = 0.92; ctx.drawImage(xc, -pw / 2, -ph / 2 - pad + xk - xt * 0.5); ctx.globalAlpha = 1;
     }
-    ctx.drawImage(wc, -pw / 2, -ph / 2 - pad);
+    ctx.drawImage(wc, -pw / 2, -ph / 2 - pad - xt * 0.5);                                                    // the face keeps its calibrated spot; the thickness is shared above and below it
     ctx.restore();
     ctx.restore();
   }
