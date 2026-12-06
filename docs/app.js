@@ -308,7 +308,8 @@
     ctx.globalCompositeOperation = 'multiply';
     ctx.filter = 'blur(' + (2.4 * mm).toFixed(1) + 'px)'; ctx.globalAlpha = 0.58; ctx.drawImage(sh, -pw / 2, -ph / 2 - pad + 1.0 * mm);     // wide soft shade where the ring presses on the finger
     ctx.filter = 'blur(' + (5.5 * mm).toFixed(1) + 'px)'; ctx.globalAlpha = 0.2; ctx.drawImage(sh, -pw / 2, -ph / 2 - pad + 1.6 * mm);        // skin occlusion: the finger is a little darker all round the ring
-    ctx.filter = 'blur(' + (0.7 * mm).toFixed(1) + 'px)'; ctx.globalAlpha = 0.6; ctx.drawImage(sh, -pw / 2, -ph / 2 - pad + 0.4 * mm);       // tight contact shadow
+    ctx.filter = 'blur(' + (1.5 * mm).toFixed(1) + 'px)'; ctx.globalAlpha = 0.5; ctx.drawImage(sh, -pw / 2, -ph / 2 - pad + 1.5 * mm);       // crescent of shade on the skin just below the band, as the ring stands proud of the finger
+    ctx.filter = 'blur(' + (0.5 * mm).toFixed(1) + 'px)'; ctx.globalAlpha = 0.85; ctx.drawImage(sh, -pw / 2, -ph / 2 - pad + 0.8 * mm);       // tight, dark contact line right under the lower lip
     ctx.filter = 'blur(' + (0.5 * mm).toFixed(1) + 'px)'; ctx.globalAlpha = 0.22; ctx.drawImage(sh, -pw / 2, -ph / 2 - pad - 0.35 * mm);    // a little shade above the ring too, where the skin bulges against it
     // the ring presses into the finger: a soft crease in the skin right under the band (and a fainter one above), running all the way across the finger
     var pinch = function (yE, yC, a, lw, bl) {
@@ -316,7 +317,7 @@
       ctx.strokeStyle = 'rgb(' + Math.round(sk.r * 0.5) + ',' + Math.round(sk.g * 0.4) + ',' + Math.round(sk.b * 0.34) + ')';
       ctx.beginPath(); ctx.moveTo(-chh, yE); ctx.quadraticCurveTo(0, 2 * yC - yE, chh, yE); ctx.stroke();
     };
-    pinch(drop + ph * 0.37 + 0.55 * mm, ph * 0.5 + 0.55 * mm, 0.42, 0.6, 0.5);
+    pinch(drop + ph * 0.37 + 0.55 * mm, ph * 0.5 + 0.55 * mm, 0.6, 0.6, 0.5);
     pinch(drop - ph * 0.37 - 0.4 * mm, -ph * 0.5 - 0.4 * mm, 0.16, 0.5, 0.5);
     ctx.filter = 'none'; ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     var xt = Math.max(2, Math.min(7, Math.round((sel.plate ? 0.35 : 0.5) * mm))), xl = Math.min(1, 0.6 + sk.light * 0.45);   // band thickness: the ring's own silhouette extruded a little downwards, lit on the near side and dark underneath, so the band has a visible polished edge round the finger
