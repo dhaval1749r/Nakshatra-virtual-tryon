@@ -203,7 +203,7 @@
     var pw = Math.max(2, Math.round(sel.cw * s)), ph = Math.max(2, Math.round(sel.ch * s));
     var oc = document.createElement('canvas'); oc.width = pw; oc.height = ph;
     var ox = oc.getContext('2d'); ox.imageSmoothingQuality = 'high';
-    ox.filter = 'brightness(' + sk.light.toFixed(3) + ') contrast(1.1) saturate(.9) blur(' + Math.max(0.15, Math.min(0.5, pw / 480)).toFixed(2) + 'px)';   // as soft as the rest of the photo
+    ox.filter = 'brightness(' + sk.light.toFixed(3) + ') contrast(1.26) saturate(.78) blur(' + Math.max(0.15, Math.min(0.5, pw / 480)).toFixed(2) + 'px)';   // as soft as the rest of the photo
     ox.drawImage(img, 0, 0, pw, ph); ox.filter = 'none';
     try {                                                                                                       // the darkest bits of the ring photo (ragged gaps between the shoulders) are see-through: skin shows there, not black
       var od = ox.getImageData(0, 0, pw, ph), dd = od.data, lq;
@@ -232,7 +232,7 @@
     ox.fillStyle = 'rgba(' + sk.r + ',' + sk.g + ',' + sk.b + ',.11)'; ox.fillRect(0, 0, pw, ph);
     var eg = ox.createLinearGradient(0, 0, pw, 0); eg.addColorStop(0, 'rgba(80,60,52,.2)'); eg.addColorStop(0.16, 'rgba(80,60,52,0)'); eg.addColorStop(0.84, 'rgba(80,60,52,0)'); eg.addColorStop(1, 'rgba(80,60,52,.2)'); ox.fillStyle = eg; ox.fillRect(0, 0, pw, ph);   // the ring curves away at both sides of the finger   // a little skin colour reflected in the silver
     // wrap the ring round the finger: the sides turn away and drop, like a cylinder seen from above
-    var T = sel.plate ? 1.0 : sel.face ? 1.42 : 1.22, drop = pw * (sel.plate ? 0.11 : sel.face ? 0.235 : 0.185), pad = Math.ceil(drop) + 2, wc = document.createElement('canvas'); wc.width = pw; wc.height = ph + pad * 2;
+    var T = sel.plate ? 1.0 : sel.face ? 1.15 : 1.22, drop = pw * (sel.plate ? 0.11 : sel.face ? 0.15 : 0.185), pad = Math.ceil(drop) + 2, wc = document.createElement('canvas'); wc.width = pw; wc.height = ph + pad * 2;
     var wx = wc.getContext('2d'); wx.imageSmoothingQuality = 'high';
     var sT = Math.sin(T), cT = 1 - Math.cos(T);
     for (var ci = 0; ci < pw; ci++) {
@@ -258,14 +258,14 @@
     try {                                                                                                       // the metal must not be brighter than the light in THIS photo allows
       var id2 = wx.getImageData(0, 0, wc.width, wc.height).data, sum = 0, cnt = 0;
       for (var qi = 0; qi < id2.length; qi += 16) if (id2[qi + 3] > 200) { sum += 0.299 * id2[qi] + 0.587 * id2[qi + 1] + 0.114 * id2[qi + 2]; cnt++; }
-      var skl = 0.299 * sk.r + 0.587 * sk.g + 0.114 * sk.b, mean = cnt ? sum / cnt : 0, goal = Math.min(188, skl * 0.95 + 30);
+      var skl = 0.299 * sk.r + 0.587 * sk.g + 0.114 * sk.b, mean = cnt ? sum / cnt : 0, goal = Math.max(100, Math.min(165, skl * 0.85 + 22));
       cv.dataset.lum = Math.round(mean) + '/' + Math.round(goal);
       if (mean > goal) { wx.globalCompositeOperation = 'source-atop'; wx.fillStyle = 'rgba(25,15,10,' + Math.min(0.5, 1 - goal / mean).toFixed(3) + ')'; wx.fillRect(0, 0, pw, wc.height); wx.globalCompositeOperation = 'source-over'; }
     } catch (e3) { /* keep as is */ }
     try {                                                                                                       // white balance and surroundings of THIS photo: a ring in a pink room or under a yellow bulb picks up that cast and a little of what is around it
       var pxd = pixels(), ar = 0, ag = 0, ab = 0, an = 0, ax, ay;
       for (ay = 4; ay < H; ay += Math.max(4, Math.floor(H / 40))) for (ax = 4; ax < W; ax += Math.max(4, Math.floor(W / 40))) { var aj = (ay * W + ax) * 4; ar += pxd[aj]; ag += pxd[aj + 1]; ab += pxd[aj + 2]; an++; }
-      ar /= an; ag /= an; ab /= an; var am = Math.max(ar, ag, ab, 1), wbS = 0.2;
+      ar /= an; ag /= an; ab /= an; var am = Math.max(ar, ag, ab, 1), wbS = 0.08;
       wx.globalCompositeOperation = 'source-atop'; wx.globalCompositeOperation = 'multiply';
       wx.fillStyle = 'rgb(' + Math.round(255 * (1 - wbS * (1 - ar / am))) + ',' + Math.round(255 * (1 - wbS * (1 - ag / am))) + ',' + Math.round(255 * (1 - wbS * (1 - ab / am))) + ')';
       var wbc = document.createElement('canvas'); wbc.width = wc.width; wbc.height = wc.height; var wbx = wbc.getContext('2d'); wbx.drawImage(wc, 0, 0); wbx.globalCompositeOperation = 'source-in'; wbx.fillStyle = wx.fillStyle; wbx.fillRect(0, 0, wbc.width, wbc.height);
@@ -276,7 +276,7 @@
       };
       var cL = sm(rx - vx2 * chh * 1.5, ry - vy2 * chh * 1.5), cR = sm(rx + vx2 * chh * 1.5, ry + vy2 * chh * 1.5);
       var eg2 = wx.createLinearGradient(mx0, 0, mx1, 0);                                                      // each shoulder mirrors the surface on its own side, faintly
-      eg2.addColorStop(0, 'rgba(' + cL + ',.12)'); eg2.addColorStop(0.3, 'rgba(' + cL + ',0)'); eg2.addColorStop(0.7, 'rgba(' + cR + ',0)'); eg2.addColorStop(1, 'rgba(' + cR + ',.12)');
+      eg2.addColorStop(0, 'rgba(' + cL + ',.07)'); eg2.addColorStop(0.3, 'rgba(' + cL + ',0)'); eg2.addColorStop(0.7, 'rgba(' + cR + ',0)'); eg2.addColorStop(1, 'rgba(' + cR + ',.07)');
       wx.globalCompositeOperation = 'source-atop'; wx.fillStyle = eg2; wx.fillRect(0, 0, pw, wc.height); wx.globalCompositeOperation = 'source-over';
     } catch (e5) { /* keep as is */ }
     var mt = document.createElement('canvas'); mt.width = 64; mt.height = 64; var mtx = mt.getContext('2d'), mtd = mtx.createImageData(64, 64);   // fine brushed micro-texture along the band
