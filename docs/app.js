@@ -232,7 +232,7 @@
     ox.fillStyle = 'rgba(' + sk.r + ',' + sk.g + ',' + sk.b + ',.11)'; ox.fillRect(0, 0, pw, ph);
     var eg = ox.createLinearGradient(0, 0, pw, 0); eg.addColorStop(0, 'rgba(80,60,52,.2)'); eg.addColorStop(0.16, 'rgba(80,60,52,0)'); eg.addColorStop(0.84, 'rgba(80,60,52,0)'); eg.addColorStop(1, 'rgba(80,60,52,.2)'); ox.fillStyle = eg; ox.fillRect(0, 0, pw, ph);   // the ring curves away at both sides of the finger   // a little skin colour reflected in the silver
     // wrap the ring round the finger: the sides turn away and drop, like a cylinder seen from above
-    var T = sel.plate ? 1.0 : sel.face ? 1.15 : 1.22, drop = pw * (sel.plate ? 0.11 : sel.face ? 0.15 : 0.185), pad = Math.ceil(drop) + 2, wc = document.createElement('canvas'); wc.width = pw; wc.height = ph + pad * 2;
+    var T = sel.warpT != null ? sel.warpT : sel.plate ? 1.0 : sel.face ? 1.15 : 1.22, drop = pw * (sel.warpDrop != null ? sel.warpDrop : sel.plate ? 0.11 : sel.face ? 0.15 : 0.185), pad = Math.ceil(drop) + 2, wc = document.createElement('canvas'); wc.width = pw; wc.height = ph + pad * 2;
     var wx = wc.getContext('2d'); wx.imageSmoothingQuality = 'high';
     var sT = Math.sin(T), cT = 1 - Math.cos(T);
     for (var ci = 0; ci < pw; ci++) {
