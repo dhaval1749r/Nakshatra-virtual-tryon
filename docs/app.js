@@ -238,7 +238,7 @@
     for (var ci = 0; ci < pw; ci++) {
       var u = (ci + 0.5) / pw * 2 - 1, X = (pw / 2) * (1 + Math.sin(u * T) / sT), X2 = (pw / 2) * (1 + Math.sin(((ci + 1.5) / pw * 2 - 1) * T) / sT);
       var dy = drop * (1 - Math.cos(u * T)) / cT, k = 1 - 0.36 * Math.pow(Math.abs(u), 1.5);
-      wx.drawImage(oc, ci, 0, 1, ph, X, pad + dy + ph * (1 - k) / 2, Math.max(1.2, X2 - X + 0.4), ph * k);
+      wx.drawImage(oc, ci, 0, 1, ph, X, pad + dy + ph * (1 - k) / 2, Math.max(1.2, X2 - X + 0.4), ph * k - (sel.botCurve || 0) * ph * u * u);   // botCurve: the lower edge of the band sweeps up at both ends, so the underside is round, not a straight line
     }
     // the ring goes round the finger: whatever sticks out past the finger's edge is cut away, and it turns dark as it rolls away at the sides
     var chh = FINGER_MM * mm * 0.5 * 0.98, mx0 = pw / 2 - chh, mx1 = pw / 2 + chh;
@@ -317,7 +317,8 @@
       ctx.strokeStyle = 'rgb(' + Math.round(sk.r * 0.5) + ',' + Math.round(sk.g * 0.4) + ',' + Math.round(sk.b * 0.34) + ')';
       ctx.beginPath(); ctx.moveTo(-chh, yE); ctx.quadraticCurveTo(0, 2 * yC - yE, chh, yE); ctx.stroke();
     };
-    pinch(drop + ph * 0.37 + 0.55 * mm, ph * 0.5 + 0.55 * mm, 0.6, 0.6, 0.5);
+    var ue = Math.min(1, chh / (pw / 2)), yEnd = sel.botCurve ? drop * (1 - Math.cos(ue * T)) / cT + ph * 0.5 * (1 - 0.36 * Math.pow(ue, 1.5)) - sel.botCurve * ph * ue * ue + 0.55 * mm : drop + ph * 0.37 + 0.55 * mm;   // the crease under the band follows the (now curved) lower edge
+    pinch(yEnd, ph * 0.5 + 0.55 * mm, 0.6, 0.6, 0.5);
     pinch(drop - ph * 0.37 - 0.4 * mm, -ph * 0.5 - 0.4 * mm, 0.16, 0.5, 0.5);
     ctx.filter = 'none'; ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     var xt = Math.max(2, Math.min(7, Math.round((sel.plate ? 0.35 : 0.5) * mm))), xl = Math.min(1, 0.6 + sk.light * 0.45);   // band thickness: the ring's own silhouette extruded a little downwards, lit on the near side and dark underneath, so the band has a visible polished edge round the finger
