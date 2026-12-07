@@ -203,7 +203,7 @@
     var pw = Math.max(2, Math.round(sel.cw * s)), ph = Math.max(2, Math.round(sel.ch * s));
     var oc = document.createElement('canvas'); oc.width = pw; oc.height = ph;
     var ox = oc.getContext('2d'); ox.imageSmoothingQuality = 'high';
-    ox.filter = 'brightness(' + Math.min(1.08, sk.light * 1.12).toFixed(3) + ') contrast(' + (sel.contrast || 1.42) + ') saturate(' + (sel.sat || 0.9) + ') blur(' + Math.max(0.15, Math.min(0.5, pw / 480)).toFixed(2) + 'px)';   // as soft as the rest of the photo
+    ox.filter = 'brightness(' + Math.min(sel.bcap || 1.08, sk.light * (sel.bmul || 1.12)).toFixed(3) + ') contrast(' + (sel.contrast || 1.42) + ') saturate(' + (sel.sat || 0.9) + ') blur(' + Math.max(0.15, Math.min(0.5, pw / 480)).toFixed(2) + 'px)';   // as soft as the rest of the photo
     ox.drawImage(img, 0, 0, pw, ph); ox.filter = 'none';
     try {                                                                                                       // the darkest bits of the ring photo (ragged gaps between the shoulders) are see-through: skin shows there, not black
       var od = ox.getImageData(0, 0, pw, ph), dd = od.data, lq;
@@ -217,14 +217,14 @@
       var bd = b1x.getImageData(0, 0, pw, ph).data;
       var b2c = document.createElement('canvas'); b2c.width = pw; b2c.height = ph; var b2x = b2c.getContext('2d'); b2x.filter = 'blur(3.2px)'; b2x.drawImage(bo, 0, 0); b2x.filter = 'none';
       var bd2 = b2x.getImageData(0, 0, pw, ph).data;                                                              // local contrast: facets and engraving get depth, like a real macro photo
-      for (var si = 0; si < dd.length; si += 4) { if (dd[si + 3] < 40) continue; for (var sc = 0; sc < 3; sc++) { var sv = dd[si + sc] + 0.95 * (dd[si + sc] - bd[si + sc]) + 0.5 * (dd[si + sc] - bd2[si + sc]); dd[si + sc] = sv < 0 ? 0 : sv > 255 ? 255 : sv; } }
+      for (var si = 0; si < dd.length; si += 4) { if (dd[si + 3] < 40) continue; for (var sc = 0; sc < 3; sc++) { var sv = dd[si + sc] + 0.95 * (sel.sparkle || 1) * (dd[si + sc] - bd[si + sc]) + 0.5 * (sel.sparkle || 1) * (dd[si + sc] - bd2[si + sc]); dd[si + sc] = sv < 0 ? 0 : sv > 255 ? 255 : sv; } }
       ox.putImageData(od, 0, 0);
       var gl = 0, ld = function (p) { return 0.299 * dd[p] + 0.587 * dd[p + 1] + 0.114 * dd[p + 2]; };           // each diamond gets its own tiny glint and a hint of fire, instead of a flat white patch
       for (var gy = 3; gy < ph - 3 && gl < 260; gy += 2) for (var gx2 = 3; gx2 < pw - 3 && gl < 260; gx2 += 2) {
         var gp = (gy * pw + gx2) * 4; if (dd[gp + 3] < 200) continue; var gv2 = ld(gp); if (gv2 < 226) continue;
         var nb = (ld(gp - 12) + ld(gp + 12) + ld(gp - 4 * pw * 3) + ld(gp + 4 * pw * 3)) / 4; if (gv2 - nb < 26) continue;
         if (((gx2 * 7 + gy * 13) % 3) !== 0) continue; gl++;
-        var rg = ox.createRadialGradient(gx2, gy, 0, gx2, gy, 1.9); rg.addColorStop(0, 'rgba(255,255,255,.6)'); rg.addColorStop(1, 'rgba(255,255,255,0)'); ox.fillStyle = rg; ox.fillRect(gx2 - 2, gy - 2, 4, 4);
+        var rg = ox.createRadialGradient(gx2, gy, 0, gx2, gy, 1.9); rg.addColorStop(0, 'rgba(255,255,255,' + (0.6 * (sel.sparkle || 1)).toFixed(2) + ')'); rg.addColorStop(1, 'rgba(255,255,255,0)'); ox.fillStyle = rg; ox.fillRect(gx2 - 2, gy - 2, 4, 4);
         ox.fillStyle = (gl % 2 ? 'rgba(255,205,185,.22)' : 'rgba(185,215,255,.22)'); ox.fillRect(gx2 + 1, gy, 1, 1);
       }
     } catch (e4) { /* keep as is */ }
@@ -291,12 +291,12 @@
     wx.fillStyle = re; wx.fillRect(0, 0, pw, wc.height);
     var bt = Math.max(1, Math.round(0.28 * mm)), bv = document.createElement('canvas'); bv.width = wc.width; bv.height = wc.height; var bvx = bv.getContext('2d');   // polished bevel: a bright chamfer along the top edge, a deep one along the underside, so the metal has real thickness
     bvx.drawImage(wc, 0, 0); bvx.globalCompositeOperation = 'destination-out'; bvx.drawImage(wc, 0, -bt); bvx.globalCompositeOperation = 'source-in'; bvx.fillStyle = 'rgba(214,208,203,1)'; bvx.fillRect(0, 0, bv.width, bv.height);
-    wx.globalCompositeOperation = 'source-atop'; wx.globalAlpha = 0.62; wx.drawImage(bv, 0, 0);
+    wx.globalCompositeOperation = 'source-atop'; wx.globalAlpha = 0.62 * (sel.shine || 1); wx.drawImage(bv, 0, 0);
     var bu = document.createElement('canvas'); bu.width = wc.width; bu.height = wc.height; var bux = bu.getContext('2d');
     bux.drawImage(wc, 0, 0); bux.globalCompositeOperation = 'destination-out'; bux.drawImage(wc, 0, bt); bux.globalCompositeOperation = 'source-in'; bux.fillStyle = 'rgba(255,255,255,1)'; bux.fillRect(0, 0, bu.width, bu.height);
-    wx.globalAlpha = 0.3; wx.drawImage(bu, 0, 0); wx.globalAlpha = 1; wx.globalCompositeOperation = 'source-over';
+    wx.globalAlpha = 0.3 * (sel.shine || 1); wx.drawImage(bu, 0, 0); wx.globalAlpha = 1; wx.globalCompositeOperation = 'source-over';
     var spg = wx.createLinearGradient(mx0, pad, mx1, pad + ph);   // polished silver: a soft bright sweep and a darker reflected zone across the curve, so it reads as metal not grey paint
-    spg.addColorStop(0, 'rgba(255,255,255,0)'); spg.addColorStop(0.18, 'rgba(255,255,255,.30)'); spg.addColorStop(0.34, 'rgba(255,255,255,0)'); spg.addColorStop(0.62, 'rgba(40,30,28,.16)'); spg.addColorStop(0.8, 'rgba(255,255,255,.22)'); spg.addColorStop(1, 'rgba(255,255,255,0)');
+    spg.addColorStop(0, 'rgba(255,255,255,0)'); spg.addColorStop(0.18, 'rgba(255,255,255,' + (0.30 * (sel.shine || 1)).toFixed(3) + ')'); spg.addColorStop(0.34, 'rgba(255,255,255,0)'); spg.addColorStop(0.62, 'rgba(40,30,28,.16)'); spg.addColorStop(0.8, 'rgba(255,255,255,' + (0.22 * (sel.shine || 1)).toFixed(3) + ')'); spg.addColorStop(1, 'rgba(255,255,255,0)');
     wx.globalCompositeOperation = 'source-atop'; wx.fillStyle = spg; wx.fillRect(0, 0, pw, wc.height); wx.globalCompositeOperation = 'source-over';
     var fe = document.createElement('canvas'); fe.width = wc.width; fe.height = wc.height; fe.getContext('2d').drawImage(wc, 0, 0);   // no hard cut-out edge: the outline is feathered by under a pixel
     wx.globalCompositeOperation = 'destination-in'; wx.filter = 'blur(' + Math.max(0.5, Math.min(1.1, pw / 420)).toFixed(2) + 'px)'; wx.drawImage(fe, 0, 0); wx.filter = 'none';
