@@ -203,14 +203,14 @@
     var pw = Math.max(2, Math.round(sel.cw * s)), ph = Math.max(2, Math.round(sel.ch * s));
     var oc = document.createElement('canvas'); oc.width = pw; oc.height = ph;
     var ox = oc.getContext('2d'); ox.imageSmoothingQuality = 'high';
-    ox.filter = 'brightness(' + Math.min(1.08, sk.light * 1.12).toFixed(3) + ') contrast(1.42) saturate(.9) blur(' + Math.max(0.15, Math.min(0.5, pw / 480)).toFixed(2) + 'px)';   // as soft as the rest of the photo
+    ox.filter = 'brightness(' + Math.min(1.08, sk.light * 1.12).toFixed(3) + ') contrast(' + (sel.contrast || 1.42) + ') saturate(' + (sel.sat || 0.9) + ') blur(' + Math.max(0.15, Math.min(0.5, pw / 480)).toFixed(2) + 'px)';   // as soft as the rest of the photo
     ox.drawImage(img, 0, 0, pw, ph); ox.filter = 'none';
     try {                                                                                                       // the darkest bits of the ring photo (ragged gaps between the shoulders) are see-through: skin shows there, not black
       var od = ox.getImageData(0, 0, pw, ph), dd = od.data, lq;
       for (var oi = 0; oi < dd.length; oi += 4) {
         if (dd[oi + 3] < 8) continue; lq = 0.299 * dd[oi] + 0.587 * dd[oi + 1] + 0.114 * dd[oi + 2];
         var cxr = (oi / 4) % pw / pw, endz = cxr < 0.17 || cxr > 0.83;                                    // the ragged ends of the shoulders: dark bits there fade more
-        if (lq < (endz ? 150 : 110)) dd[oi + 3] = Math.round(dd[oi + 3] * Math.max(endz ? 0.15 : 0.35, (lq - 25) / (endz ? 125 : 85)));
+        if (!sel.clean && lq < (endz ? 150 : 110)) dd[oi + 3] = Math.round(dd[oi + 3] * Math.max(endz ? 0.15 : 0.35, (lq - 25) / (endz ? 125 : 85)));
       }
       var bo = document.createElement('canvas'); bo.width = pw; bo.height = ph; var bx2 = bo.getContext('2d');   // unsharp mask: bring back the diamond/metal detail the shrinking softened
       bx2.putImageData(od, 0, 0); var b1 = document.createElement('canvas'); b1.width = pw; b1.height = ph; var b1x = b1.getContext('2d'); b1x.filter = 'blur(1.1px)'; b1x.drawImage(bo, 0, 0); b1x.filter = 'none';
