@@ -190,7 +190,7 @@
     var rx = ring.x, ry = ring.y, ed = ppm ? ringEdges(ring.x, ring.y, hd, FINGER_MM * mm * 0.5 * 0.98 * 2) : null;
     if (ed) { rx += Math.cos(rad) * ed.c; ry += Math.sin(rad) * ed.c; mm = ed.w / (FINGER_MM * 0.98); }   // the finger's own edges at this very spot: centre the ring between them and make it exactly as wide as the finger
     cv.dataset.ed = ed ? ed.c.toFixed(1) + '/' + ed.w.toFixed(1) : 'none';
-    var wmm = Math.min(sel.widthMm * 0.95, FINGER_MM * 1.06), s = wmm * mm / sel.cw;   // never wider than the finger it wraps
+    var wmm = Math.min(sel.widthMm * 0.95, FINGER_MM * (sel.cap || 1.06)), s = wmm * mm / sel.cw;   // never wider than the finger it wraps
     var sk = skinAround(ring.x, ring.y, ux, uy, FINGER_MM * mm * 0.9);                // skin colour and light of this photo
     cv.setAttribute('data-ring', [Math.round(ring.x), Math.round(ring.y), Math.round(ring.heading), (FINGER_MM * mm).toFixed(1)].join(','));   // x, y, rotation, finger width in pixels
     ctx.save();
@@ -200,11 +200,11 @@
     if (!sel.noband) { ctx.save(); ctx.translate(0, sel.widthMm * (sel.ch / sel.cw) * mm * (sel.plate ? 0.2 : 0.1)); drawBand(mm, sk, metalOf(sel.id), sel.pave, sel.plate ? { w: 2.1, e: 0.1, t: 0.3, b: 0.95, hi: 1 } : null); ctx.restore(); }       // the band leaves the stone a little below its middle
     ctx.rotate((sel.rot || 0) * Math.PI / 180);          // some ring photos are slightly tilted: straighten the stone along the finger
     // the ring photo, matched to the light and skin colour of the customer's photo
-    var pw = Math.max(2, Math.round(sel.cw * s)), ph = Math.max(2, Math.round(sel.ch * s));
+    var pwi = Math.max(2, Math.round(sel.cw * s)), ph = Math.max(2, Math.round(sel.ch * s)), P = sel.over ? Math.round(pwi * sel.over) : 0, pw = pwi + 2 * P;   // P: room each side for the band's own thickness, which stands out past the finger's edge
     var oc = document.createElement('canvas'); oc.width = pw; oc.height = ph;
     var ox = oc.getContext('2d'); ox.imageSmoothingQuality = 'high';
     ox.filter = 'brightness(' + Math.min(sel.bcap || 1.08, sk.light * (sel.bmul || 1.12)).toFixed(3) + ') contrast(' + (sel.contrast || 1.42) + ') saturate(' + (sel.sat || 0.9) + ') blur(' + Math.max(0.15, Math.min(0.5, pw / 480)).toFixed(2) + 'px)';   // as soft as the rest of the photo
-    ox.drawImage(img, 0, 0, pw, ph); ox.filter = 'none';
+    ox.drawImage(img, P, 0, pwi, ph); ox.filter = 'none';
     try {                                                                                                       // the darkest bits of the ring photo (ragged gaps between the shoulders) are see-through: skin shows there, not black
       var od = ox.getImageData(0, 0, pw, ph), dd = od.data, lq;
       for (var oi = 0; oi < dd.length; oi += 4) {
@@ -232,17 +232,35 @@
     ox.fillStyle = 'rgba(' + sk.r + ',' + sk.g + ',' + sk.b + ',.11)'; ox.fillRect(0, 0, pw, ph);
     var eg = ox.createLinearGradient(0, 0, pw, 0); eg.addColorStop(0, 'rgba(80,60,52,.2)'); eg.addColorStop(0.16, 'rgba(80,60,52,0)'); eg.addColorStop(0.84, 'rgba(80,60,52,0)'); eg.addColorStop(1, 'rgba(80,60,52,.2)'); ox.fillStyle = eg; ox.fillRect(0, 0, pw, ph);   // the ring curves away at both sides of the finger   // a little skin colour reflected in the silver
     // wrap the ring round the finger: the sides turn away and drop, like a cylinder seen from above
-    var T = sel.warpT != null ? sel.warpT : sel.plate ? 1.0 : sel.face ? 1.15 : 1.22, drop = pw * (sel.warpDrop != null ? sel.warpDrop : sel.plate ? 0.11 : sel.face ? 0.15 : 0.185), pad = Math.ceil(drop) + 2, wc = document.createElement('canvas'); wc.width = pw; wc.height = ph + pad * 2;
+    var T = sel.warpT != null ? sel.warpT : sel.plate ? 1.0 : sel.face ? 1.15 : 1.22, drop = pwi * (sel.warpDrop != null ? sel.warpDrop : sel.plate ? 0.11 : sel.face ? 0.15 : 0.185), pad = Math.ceil(drop) + 2, wc = document.createElement('canvas'); wc.width = pw; wc.height = ph + pad * 2;
     var wx = wc.getContext('2d'); wx.imageSmoothingQuality = 'high';
     var sT = Math.sin(T), cT = 1 - Math.cos(T);
-    for (var ci = 0; ci < pw; ci++) {
-      var u = (ci + 0.5) / pw * 2 - 1, X = (pw / 2) * (1 + Math.sin(u * T) / sT), X2 = (pw / 2) * (1 + Math.sin(((ci + 1.5) / pw * 2 - 1) * T) / sT);
+    for (var ci = 0; ci < pwi; ci++) {
+      var u = (ci + 0.5) / pwi * 2 - 1, X = P + (pwi / 2) * (1 + Math.sin(u * T) / sT), X2 = P + (pwi / 2) * (1 + Math.sin(((ci + 1.5) / pwi * 2 - 1) * T) / sT);
       var dy = drop * (1 - Math.cos(u * T)) / cT, k = 1 - (sel.warpK != null ? sel.warpK : 0.36) * Math.pow(Math.abs(u), 1.5);
-      wx.drawImage(oc, ci, 0, 1, ph, X, pad + dy + ph * (1 - k) / 2, Math.max(1.2, X2 - X + 0.4), ph * k - (sel.botCurve || 0) * ph * u * u);   // botCurve: the lower edge of the band sweeps up at both ends, so the underside is round, not a straight line
+      wx.drawImage(oc, ci + P, 0, 1, ph, X, pad + dy + ph * (1 - k) / 2, Math.max(1.2, X2 - X + 0.4), ph * k - (sel.botCurve || 0) * ph * u * u);   // botCurve: the lower edge of the band sweeps up at both ends, so the underside is round, not a straight line
     }
+    if (P > 0) try {                                                                                            // the band has thickness: where it turns round the finger its wall stands out past the finger's edge, rounded and in shade
+      var wd = wx.getImageData(0, 0, wc.width, wc.height), wdd = wd.data, sides = [[P + 2, -1], [P + pwi - 3, 1]];
+      for (var si = 0; si < 2; si++) {
+        var sxc = sides[si][0], dir = sides[si][1], yt = -1, yb = -1;
+        for (var yy = 0; yy < wc.height; yy++) { if (wdd[(yy * wc.width + sxc) * 4 + 3] > 110) { if (yt < 0) yt = yy; yb = yy; } }
+        if (yt < 0 || yb - yt < 3) continue;
+        var cyc = (yt + yb) / 2, hh0 = yb - yt + 1;
+        for (var jj = 0; jj < P + 2; jj++) {
+          var fr = (jj + 0.5) / (P + 2), hc = hh0 * Math.sqrt(Math.max(0, 1 - fr * fr)), dyc = fr * fr * P * 0.7, dstx = dir < 0 ? P + 1 - jj - 1 : P + pwi - 2 + jj + 1;
+          if (dstx < 0 || dstx >= wc.width || hc < 2) continue;
+          wx.globalAlpha = 1; wx.drawImage(wc, sxc, yt, 1, hh0, dstx, cyc - hc / 2 + dyc, 1.4, hc);
+        }
+      }
+      wx.globalCompositeOperation = 'source-atop';
+      var cg = wx.createLinearGradient(0, 0, pw, 0), cf = P / pw;                                              // shade deepens towards the very end of each wall
+      cg.addColorStop(0, 'rgba(36,26,22,.78)'); cg.addColorStop(cf * 0.5, 'rgba(36,26,22,.5)'); cg.addColorStop(cf, 'rgba(36,26,22,.16)'); cg.addColorStop(cf * 1.7, 'rgba(36,26,22,0)'); cg.addColorStop(1 - cf * 1.7, 'rgba(36,26,22,0)'); cg.addColorStop(1 - cf, 'rgba(36,26,22,.16)'); cg.addColorStop(1 - cf * 0.5, 'rgba(36,26,22,.5)'); cg.addColorStop(1, 'rgba(36,26,22,.78)');
+      wx.fillStyle = cg; wx.fillRect(0, 0, pw, wc.height); wx.globalCompositeOperation = 'source-over';
+    } catch (ec) { /* keep as is */ }
     // the ring goes round the finger: whatever sticks out past the finger's edge is cut away, and it turns dark as it rolls away at the sides
     var chh = FINGER_MM * mm * 0.5 * 0.98, mx0 = pw / 2 - chh, mx1 = pw / 2 + chh;
-    var g1 = wx.createLinearGradient(mx0, 0, mx1, 0); g1.addColorStop(0, 'rgba(0,0,0,0)'); g1.addColorStop(0.018, 'rgba(0,0,0,.9)'); g1.addColorStop(0.055, 'rgba(0,0,0,1)'); g1.addColorStop(0.945, 'rgba(0,0,0,1)'); g1.addColorStop(0.982, 'rgba(0,0,0,.9)'); g1.addColorStop(1, 'rgba(0,0,0,0)');
+    var g1 = wx.createLinearGradient((P || sel.noclip) ? 0 : mx0, 0, (P || sel.noclip) ? pw : mx1, 0); g1.addColorStop(0, 'rgba(0,0,0,0)'); g1.addColorStop(0.018, 'rgba(0,0,0,.9)'); g1.addColorStop(0.055, 'rgba(0,0,0,1)'); g1.addColorStop(0.945, 'rgba(0,0,0,1)'); g1.addColorStop(0.982, 'rgba(0,0,0,.9)'); g1.addColorStop(1, 'rgba(0,0,0,0)');
     wx.globalCompositeOperation = 'destination-in'; wx.fillStyle = g1; wx.fillRect(0, 0, pw, wc.height);
     var g2 = wx.createLinearGradient(mx0, 0, mx1, 0); var edk = sel.endDark || 1; g2.addColorStop(0, 'rgba(60,44,38,' + Math.min(0.7, 0.17 * edk).toFixed(3) + ')'); g2.addColorStop(0.12, 'rgba(60,44,38,' + Math.min(0.5, 0.07 * edk).toFixed(3) + ')'); g2.addColorStop(sel.endDark ? 0.34 : 0.3, 'rgba(60,44,38,0)'); g2.addColorStop(sel.endDark ? 0.66 : 0.7, 'rgba(60,44,38,0)'); g2.addColorStop(0.88, 'rgba(60,44,38,' + Math.min(0.5, 0.07 * edk).toFixed(3) + ')'); g2.addColorStop(1, 'rgba(60,44,38,' + Math.min(0.7, 0.17 * edk).toFixed(3) + ')');
     wx.globalCompositeOperation = 'source-atop'; wx.fillStyle = g2; wx.fillRect(0, 0, pw, wc.height);
@@ -317,7 +335,7 @@
       ctx.strokeStyle = 'rgb(' + Math.round(sk.r * 0.5) + ',' + Math.round(sk.g * 0.4) + ',' + Math.round(sk.b * 0.34) + ')';
       ctx.beginPath(); ctx.moveTo(-chh, yE); ctx.quadraticCurveTo(0, 2 * yC - yE, chh, yE); ctx.stroke();
     };
-    var ue = Math.min(1, chh / (pw / 2)), yEnd = sel.botCurve ? drop * (1 - Math.cos(ue * T)) / cT + ph * 0.5 * (1 - (sel.warpK != null ? sel.warpK : 0.36) * Math.pow(ue, 1.5)) - sel.botCurve * ph * ue * ue + 0.55 * mm : drop + ph * 0.37 + 0.55 * mm;   // the crease under the band follows the (now curved) lower edge
+    var ue = Math.min(1, chh / (pwi / 2)), yEnd = sel.botCurve ? drop * (1 - Math.cos(ue * T)) / cT + ph * 0.5 * (1 - (sel.warpK != null ? sel.warpK : 0.36) * Math.pow(ue, 1.5)) - sel.botCurve * ph * ue * ue + 0.55 * mm : drop + ph * 0.37 + 0.55 * mm;   // the crease under the band follows the (now curved) lower edge
     pinch(yEnd, ph * 0.5 + 0.55 * mm, 0.6, 0.6, 0.5);
     pinch(drop - ph * 0.37 - 0.4 * mm, -ph * 0.5 - 0.4 * mm, 0.16, 0.5, 0.5);
     ctx.filter = 'none'; ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
