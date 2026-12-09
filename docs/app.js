@@ -172,6 +172,13 @@
     ctx.textAlign = 'left'; ctx.font = '600 ' + f + 'px Cinzel, Georgia, serif'; ctx.fillStyle = '#f6e7bd'; ctx.fillText(t, x + f * 0.15 + r * 2 + f * 0.5, y + bh / 2 + 1);
     ctx.restore();
   }
+  var meshAlb = {}, ring3dLoading = false;
+  function meshAlbedo(p) {                                                                                      // the ring photo laid over plain silver, so the parts of the 3D band the photo does not cover are metal too
+    if (meshAlb[p.id]) return meshAlb[p.id];
+    var im = cuts[p.id], a = document.createElement('canvas'); a.width = im.naturalWidth; a.height = im.naturalHeight;
+    var x = a.getContext('2d'); if (!p.cut3) { x.fillStyle = '#b9bdc4'; x.fillRect(0, 0, a.width, a.height); } x.filter = 'contrast(' + (p.aCon || 1) + ') brightness(' + (p.aBri || 1) + ')'; x.drawImage(im, 0, 0);
+    return (meshAlb[p.id] = a);
+  }
   function drawBase() {
     ctx.clearRect(0, 0, cv.width, cv.height);
     if (!photo) {
@@ -182,6 +189,7 @@
     }
     ctx.drawImage(photo, 0, 0, W, H);
     if (overlay) { overlay.draw(ctx); return; }
+    if (sel.mesh && !window.NJ_RING3D && !ring3dLoading) { ring3dLoading = true; loadScript('vendor/ring3d.js').then(draw, function () { /* no 3D: the photo ring is used */ }); }
     var img = cuts[sel.id];
     if (selKind !== 'ring' || !placed || !img || !img.complete) return;
     var mm = ppm || W * 0.0095, lean = 0;
@@ -201,6 +209,15 @@
     ctx.rotate((sel.rot || 0) * Math.PI / 180);          // some ring photos are slightly tilted: straighten the stone along the finger
     // the ring photo, matched to the light and skin colour of the customer's photo
     var pwi = Math.max(2, Math.round(sel.cw * s)), ph = Math.max(2, Math.round(sel.ch * s)), P = sel.over ? Math.round(pwi * sel.over) : 0, pw = pwi + 2 * P;   // P: room each side for the band's own thickness, which stands out past the finger's edge
+    var useMesh = !!(sel.mesh && window.NJ_RING3D), T, cT, drop, pad, wc, wx, chh, mx0, mx1;
+    if (useMesh) {                                                                                              // a real 3D ring (round band with thickness, polished metal, hidden behind the finger), drawn from its photo
+      var R3 = FINGER_MM * 0.98 / 2, hwm = R3 + 3.4, hhm = 7, ss = 3, fH = wmm * sel.fh, alb = meshAlbedo(sel);
+      var m3 = window.NJ_RING3D.renderRing({ albedo: alb, R: R3, faceW: wmm, faceH: fH, uvH: wmm * sel.ch / sel.cw, shankH: sel.shankH, tFace: sel.tFace, tShank: sel.tShank, bevel: 0.3, ppm: mm * ss, halfW: hwm, halfH: hhm, metal: sel.metal, rough: sel.rough, cut: !!sel.cut3, env: sel.env * Math.min(1, sk.light) });
+      pw = Math.round(hwm * 2 * mm); ph = Math.round(hhm * 2 * mm); pad = 0; T = 1; cT = 1; drop = 0;
+      wc = document.createElement('canvas'); wc.width = pw; wc.height = ph; wx = wc.getContext('2d'); wx.imageSmoothingQuality = 'high'; wx.drawImage(m3, 0, 0, pw, ph);
+      chh = FINGER_MM * mm * 0.5 * 0.98; mx0 = pw / 2 - chh; mx1 = pw / 2 + chh;
+      cv.dataset.mesh = '1';
+    } else {
     var oc = document.createElement('canvas'); oc.width = pw; oc.height = ph;
     var ox = oc.getContext('2d'); ox.imageSmoothingQuality = 'high';
     ox.filter = 'brightness(' + Math.min(sel.bcap || 1.08, sk.light * (sel.bmul || 1.12)).toFixed(3) + ') contrast(' + (sel.contrast || 1.42) + ') saturate(' + (sel.sat || 0.9) + ') blur(' + Math.max(0.15, Math.min(0.5, pw / 480)).toFixed(2) + 'px)';   // as soft as the rest of the photo
@@ -232,9 +249,9 @@
     ox.fillStyle = 'rgba(' + sk.r + ',' + sk.g + ',' + sk.b + ',.11)'; ox.fillRect(0, 0, pw, ph);
     var eg = ox.createLinearGradient(0, 0, pw, 0); eg.addColorStop(0, 'rgba(80,60,52,.2)'); eg.addColorStop(0.16, 'rgba(80,60,52,0)'); eg.addColorStop(0.84, 'rgba(80,60,52,0)'); eg.addColorStop(1, 'rgba(80,60,52,.2)'); ox.fillStyle = eg; ox.fillRect(0, 0, pw, ph);   // the ring curves away at both sides of the finger   // a little skin colour reflected in the silver
     // wrap the ring round the finger: the sides turn away and drop, like a cylinder seen from above
-    var T = sel.warpT != null ? sel.warpT : sel.plate ? 1.0 : sel.face ? 1.15 : 1.22, drop = pwi * (sel.warpDrop != null ? sel.warpDrop : sel.plate ? 0.11 : sel.face ? 0.15 : 0.185), pad = Math.ceil(drop) + 2, wc = document.createElement('canvas'); wc.width = pw; wc.height = ph + pad * 2;
-    var wx = wc.getContext('2d'); wx.imageSmoothingQuality = 'high';
-    var sT = Math.sin(T), cT = 1 - Math.cos(T);
+    T = sel.warpT != null ? sel.warpT : sel.plate ? 1.0 : sel.face ? 1.15 : 1.22; drop = pwi * (sel.warpDrop != null ? sel.warpDrop : sel.plate ? 0.11 : sel.face ? 0.15 : 0.185); pad = Math.ceil(drop) + 2; wc = document.createElement('canvas'); wc.width = pw; wc.height = ph + pad * 2;
+    wx = wc.getContext('2d'); wx.imageSmoothingQuality = 'high';
+    var sT = Math.sin(T); cT = 1 - Math.cos(T);
     for (var ci = 0; ci < pwi; ci++) {
       var u = (ci + 0.5) / pwi * 2 - 1, X = P + (pwi / 2) * (1 + Math.sin(u * T) / sT), X2 = P + (pwi / 2) * (1 + Math.sin(((ci + 1.5) / pwi * 2 - 1) * T) / sT);
       var dy = drop * (1 - Math.cos(u * T)) / cT, k = 1 - (sel.warpK != null ? sel.warpK : 0.36) * Math.pow(Math.abs(u), 1.5);
@@ -259,7 +276,7 @@
       wx.fillStyle = cg; wx.fillRect(0, 0, pw, wc.height); wx.globalCompositeOperation = 'source-over';
     } catch (ec) { /* keep as is */ }
     // the ring goes round the finger: whatever sticks out past the finger's edge is cut away, and it turns dark as it rolls away at the sides
-    var chh = FINGER_MM * mm * 0.5 * 0.98, mx0 = pw / 2 - chh, mx1 = pw / 2 + chh;
+    chh = FINGER_MM * mm * 0.5 * 0.98; mx0 = pw / 2 - chh; mx1 = pw / 2 + chh;
     var g1 = wx.createLinearGradient((P || sel.noclip) ? 0 : mx0, 0, (P || sel.noclip) ? pw : mx1, 0); g1.addColorStop(0, 'rgba(0,0,0,0)'); g1.addColorStop(0.018, 'rgba(0,0,0,.9)'); g1.addColorStop(0.055, 'rgba(0,0,0,1)'); g1.addColorStop(0.945, 'rgba(0,0,0,1)'); g1.addColorStop(0.982, 'rgba(0,0,0,.9)'); g1.addColorStop(1, 'rgba(0,0,0,0)');
     wx.globalCompositeOperation = 'destination-in'; wx.fillStyle = g1; wx.fillRect(0, 0, pw, wc.height);
     var g2 = wx.createLinearGradient(mx0, 0, mx1, 0); var edk = sel.endDark || 1; g2.addColorStop(0, 'rgba(60,44,38,' + Math.min(0.7, 0.17 * edk).toFixed(3) + ')'); g2.addColorStop(0.12, 'rgba(60,44,38,' + Math.min(0.5, 0.07 * edk).toFixed(3) + ')'); g2.addColorStop(sel.endDark ? 0.34 : 0.3, 'rgba(60,44,38,0)'); g2.addColorStop(sel.endDark ? 0.66 : 0.7, 'rgba(60,44,38,0)'); g2.addColorStop(0.88, 'rgba(60,44,38,' + Math.min(0.5, 0.07 * edk).toFixed(3) + ')'); g2.addColorStop(1, 'rgba(60,44,38,' + Math.min(0.7, 0.17 * edk).toFixed(3) + ')');
@@ -319,6 +336,7 @@
     var fe = document.createElement('canvas'); fe.width = wc.width; fe.height = wc.height; fe.getContext('2d').drawImage(wc, 0, 0);   // no hard cut-out edge: the outline is feathered by under a pixel
     wx.globalCompositeOperation = 'destination-in'; wx.filter = 'blur(' + Math.max(0.5, Math.min(1.1, pw / 420)).toFixed(2) + 'px)'; wx.drawImage(fe, 0, 0); wx.filter = 'none';
     wx.globalCompositeOperation = 'source-over';
+    }
     ctx.save(); ctx.beginPath(); ctx.rect(-chh * 1.0, -ph * 3, chh * 2.0, ph * 6); ctx.clip();               // shadows only fall on the finger, never on the background beside it
     var sh = document.createElement('canvas'); sh.width = wc.width; sh.height = wc.height; var sx = sh.getContext('2d');
     sx.drawImage(wc, 0, 0); sx.globalCompositeOperation = 'source-in';                                         // the ring's outline, filled with a dark shade of THIS skin
@@ -335,18 +353,20 @@
       ctx.strokeStyle = 'rgb(' + Math.round(sk.r * 0.5) + ',' + Math.round(sk.g * 0.4) + ',' + Math.round(sk.b * 0.34) + ')';
       ctx.beginPath(); ctx.moveTo(-chh, yE); ctx.quadraticCurveTo(0, 2 * yC - yE, chh, yE); ctx.stroke();
     };
-    var ue = Math.min(1, chh / (pwi / 2)), yEnd = sel.botCurve ? drop * (1 - Math.cos(ue * T)) / cT + ph * 0.5 * (1 - (sel.warpK != null ? sel.warpK : 0.36) * Math.pow(ue, 1.5)) - sel.botCurve * ph * ue * ue + 0.55 * mm : drop + ph * 0.37 + 0.55 * mm;   // the crease under the band follows the (now curved) lower edge
-    pinch(yEnd, ph * 0.5 + 0.55 * mm, 0.6, 0.6, 0.5);
-    pinch(drop - ph * 0.37 - 0.4 * mm, -ph * 0.5 - 0.4 * mm, 0.16, 0.5, 0.5);
+    var ue = Math.min(1, chh / (pwi / 2)), yEnd = useMesh ? wmm * sel.fh * mm * 0.5 + 0.3 * mm : sel.botCurve ? drop * (1 - Math.cos(ue * T)) / cT + ph * 0.5 * (1 - (sel.warpK != null ? sel.warpK : 0.36) * Math.pow(ue, 1.5)) - sel.botCurve * ph * ue * ue + 0.55 * mm : drop + ph * 0.37 + 0.55 * mm;   // the crease under the band follows the (now curved) lower edge
+    if (useMesh) { var rh = wmm * sel.fh * mm * 0.5; pinch(yEnd, rh + 0.55 * mm, 0.6, 0.6, 0.5); pinch(-rh - 0.3 * mm, -rh - 0.5 * mm, 0.16, 0.5, 0.5); }
+    else { pinch(yEnd, ph * 0.5 + 0.55 * mm, 0.6, 0.6, 0.5);
+    pinch(drop - ph * 0.37 - 0.4 * mm, -ph * 0.5 - 0.4 * mm, 0.16, 0.5, 0.5); }
     ctx.filter = 'none'; ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-    var xt = Math.max(2, Math.min(7, Math.round((sel.plate ? 0.35 : 0.5) * mm))), xl = Math.min(1, 0.6 + sk.light * 0.45);   // band thickness: the ring's own silhouette extruded a little downwards, lit on the near side and dark underneath, so the band has a visible polished edge round the finger
+    var xt = useMesh ? 0 : Math.max(2, Math.min(7, Math.round((sel.plate ? 0.35 : 0.5) * mm))), xl = Math.min(1, 0.6 + sk.light * 0.45);   // band thickness: the ring's own silhouette extruded a little downwards, lit on the near side and dark underneath, so the band has a visible polished edge round the finger
     for (var xk = xt; xk >= 1; xk--) {
       var xf = (xk - 1) / Math.max(1, xt - 1), xv = Math.round((178 - 52 * xf) * xl), xc = document.createElement('canvas'); xc.width = wc.width; xc.height = wc.height;
       var xx = xc.getContext('2d'); xx.drawImage(wc, 0, 0); xx.globalCompositeOperation = 'source-in'; xx.fillStyle = 'rgb(' + xv + ',' + Math.round(xv * 0.96) + ',' + Math.round(xv * 0.92) + ')'; xx.fillRect(0, 0, xc.width, xc.height);
       ctx.globalAlpha = 0.92; ctx.drawImage(xc, -pw / 2, -ph / 2 - pad + xk - xt * 0.5); ctx.globalAlpha = 1;
     }
-    ctx.drawImage(wc, -pw / 2, -ph / 2 - pad - xt * 0.5);                                                    // the face keeps its calibrated spot; the thickness is shared above and below it
+    if (!useMesh) ctx.drawImage(wc, -pw / 2, -ph / 2 - pad - xt * 0.5);                                      // the face keeps its calibrated spot; the thickness is shared above and below it
     ctx.restore();
+    if (useMesh) ctx.drawImage(wc, -pw / 2, -ph / 2);                                                         // the 3D ring is drawn whole: its band really does stand out past the finger's edge
     ctx.restore();
   }
 
