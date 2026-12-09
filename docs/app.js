@@ -204,6 +204,7 @@
     ctx.save();
     ctx.translate(rx, ry);
     ctx.rotate(rad);
+    if (sel.dy) ctx.translate(0, sel.dy * mm);                                                                   // per-ring nudge along the finger (mm): where this ring's body really sits
     contactShadow(mm, s, sel);
     if (!sel.noband) { ctx.save(); ctx.translate(0, sel.widthMm * (sel.ch / sel.cw) * mm * (sel.plate ? 0.2 : 0.1)); drawBand(mm, sk, metalOf(sel.id), sel.pave, sel.plate ? { w: 2.1, e: 0.1, t: 0.3, b: 0.95, hi: 1 } : null); ctx.restore(); }       // the band leaves the stone a little below its middle
     ctx.rotate((sel.rot || 0) * Math.PI / 180);          // some ring photos are slightly tilted: straighten the stone along the finger
