@@ -214,8 +214,8 @@
     var pwi = Math.max(2, Math.round(sel.cw * s)), ph = Math.max(2, Math.round(sel.ch * s)), P = sel.over ? Math.round(pwi * sel.over) : 0, pw = pwi + 2 * P;   // P: room each side for the band's own thickness, which stands out past the finger's edge
     var useMesh = !!(sel.mesh && window.NJ_RING3D), T, cT, drop, pad, wc, wx, chh, mx0, mx1;
     if (useMesh) {                                                                                              // a real 3D ring (round band with thickness, polished metal, hidden behind the finger), drawn from its photo
-      var R3 = FINGER_MM * 0.98 / 2, hwm = R3 + 3.4, hhm = 7, ss = 3, fH = wmm * sel.fh, alb = meshAlbedo(sel);
-      var m3 = window.NJ_RING3D.renderRing({ model: (window.njModels && typeof window.njModels[sel.id] === 'object') ? window.njModels[sel.id] : null, albedo: alb, R: R3, faceW: wmm, faceH: fH, uvH: wmm * sel.ch / sel.cw, shankH: sel.shankH, tFace: sel.tFace, dome: sel.dome, tShank: sel.tShank, bevel: 0.3, ppm: mm * ss, halfW: hwm, halfH: hhm, metal: sel.metal, rough: sel.rough, cut: !!sel.cut3, env: sel.env * Math.min(1, sk.light) });
+      var R3 = FINGER_MM * 0.98 / 2, hwm = R3 + 3.4, hhm = sel.tilt ? 9 : 7, ss = 3, fH = wmm * sel.fh, alb = meshAlbedo(sel);
+      var m3 = window.NJ_RING3D.renderRing({ model: (window.njModels && typeof window.njModels[sel.id] === 'object') ? window.njModels[sel.id] : null, albedo: alb, R: R3, faceW: wmm, faceH: fH, uvH: wmm * sel.ch / sel.cw, shankH: sel.shankH, tFace: sel.tFace, dome: sel.dome, tilt: sel.tilt, geoH: sel.geoH, tShank: sel.tShank, bevel: 0.3, ppm: mm * ss, halfW: hwm, halfH: hhm, metal: sel.metal, rough: sel.rough, cut: !!sel.cut3, env: sel.env * Math.min(1, sk.light) });
       pw = Math.round(hwm * 2 * mm); ph = Math.round(hhm * 2 * mm); pad = 0; T = 1; cT = 1; drop = 0;
       wc = document.createElement('canvas'); wc.width = pw; wc.height = ph; wx = wc.getContext('2d'); wx.imageSmoothingQuality = 'high'; wx.drawImage(m3, 0, 0, pw, ph);
       chh = FINGER_MM * mm * 0.5 * 0.98; mx0 = pw / 2 - chh; mx1 = pw / 2 + chh;
