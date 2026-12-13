@@ -242,6 +242,7 @@ function meshAlbedo(p) {                                                        
       var m3 = window.NJ_RING3D.renderRing({ albedo: alb, R: R3, faceW: wmm, faceH: fH, uvH: wmm * sel.ch / sel.cw, shankH: sel.shankH, tFace: sel.tFace, dome: sel.dome, tilt: sel.tilt, geoH: sel.geoH, bump: sel.bump, tShank: sel.tShank, bevel: 0.3, ppm: mm * ss, halfW: hwm, halfH: hhm, metal: sel.metal, rough: sel.rough, roughMap: sel.satin ? alb._rough : null, cut: !!sel.cut3, env: sel.env * Math.min(1, sk.light) });
       pw = Math.round(hwm * 2 * mm); ph = Math.round(hhm * 2 * mm); pad = 0; T = 1; cT = 1; drop = 0;
       wc = document.createElement('canvas'); wc.width = pw; wc.height = ph; wx = wc.getContext('2d'); wx.imageSmoothingQuality = 'high'; wx.drawImage(m3, 0, 0, pw, ph);
+      if (sel.tone) { wx.globalCompositeOperation = 'source-atop'; wx.fillStyle = 'rgba(28,16,10,' + sel.tone + ')'; wx.fillRect(0, 0, pw, ph); wx.globalCompositeOperation = 'source-over'; }   // solid-faced rings read whiter than the skin around them: settle them into this photo's light
       chh = FINGER_MM * mm * 0.5 * 0.98; mx0 = pw / 2 - chh; mx1 = pw / 2 + chh;
       cv.dataset.mesh = '1';
     } else {
@@ -322,7 +323,7 @@ function meshAlbedo(p) {                                                        
       for (var qi = 0; qi < id2.length; qi += 16) if (id2[qi + 3] > 200) { sum += 0.299 * id2[qi] + 0.587 * id2[qi + 1] + 0.114 * id2[qi + 2]; cnt++; }
       var skl = 0.299 * sk.r + 0.587 * sk.g + 0.114 * sk.b, mean = cnt ? sum / cnt : 0, goal = Math.max(120, Math.min(190, skl * 0.85 + 45));
       cv.dataset.lum = Math.round(mean) + '/' + Math.round(goal);
-      if (mean > goal) { wx.globalCompositeOperation = 'source-atop'; wx.fillStyle = 'rgba(25,15,10,' + Math.min(0.5, 1 - goal / mean).toFixed(3) + ')'; wx.fillRect(0, 0, pw, wc.height); wx.globalCompositeOperation = 'source-over'; }
+      if (mean > goal) { wx.globalCompositeOperation = 'source-atop'; wx.fillStyle = 'rgba(25,15,10,' + Math.min(0.55, 1 - goal / mean).toFixed(3) + ')'; wx.fillRect(0, 0, pw, wc.height); wx.globalCompositeOperation = 'source-over'; }
     } catch (e3) { /* keep as is */ }
     try {                                                                                                       // white balance and surroundings of THIS photo: a ring in a pink room or under a yellow bulb picks up that cast and a little of what is around it
       var pxd = pixels(), ar = 0, ag = 0, ab = 0, an = 0, ax, ay;
