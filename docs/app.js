@@ -173,7 +173,9 @@
     ctx.restore();
   }
   var meshAlb = {}, ring3dLoading = false;
-  function meshAlbedo(p) {                                                                                      // the ring photo laid over plain silver, so the parts of the 3D band the photo does not cover are metal too
+  var spriteCache = {};
+function spriteOf(u) { var e = spriteCache[u]; if (!e) { e = spriteCache[u] = new Image(); e.onload = function () { try { draw(); } catch (x) {} }; e.src = u; } return e.complete && e.naturalWidth ? e : null; }
+function meshAlbedo(p) {                                                                                      // the ring photo laid over plain silver, so the parts of the 3D band the photo does not cover are metal too
     if (meshAlb[p.id]) return meshAlb[p.id];
     var im = cuts[p.id], a = document.createElement('canvas'); a.width = im.naturalWidth; a.height = im.naturalHeight;
     var x = a.getContext('2d'); if (!p.cut3) { x.fillStyle = '#b9bdc4'; x.fillRect(0, 0, a.width, a.height); } x.filter = 'contrast(' + (p.aCon || 1) + ') brightness(' + (p.aBri || 1) + ')'; x.drawImage(im, 0, 0);
@@ -221,8 +223,17 @@
     ctx.rotate((sel.rot || 0) * Math.PI / 180);          // some ring photos are slightly tilted: straighten the stone along the finger
     // the ring photo, matched to the light and skin colour of the customer's photo
     var pwi = Math.max(2, Math.round(sel.cw * s)), ph = Math.max(2, Math.round(sel.ch * s)), P = sel.over ? Math.round(pwi * sel.over) : 0, pw = pwi + 2 * P;   // P: room each side for the band's own thickness, which stands out past the finger's edge
-    var useMesh = !!(sel.mesh && window.NJ_RING3D), T, cT, drop, pad, wc, wx, chh, mx0, mx1;
-    if (useMesh) {                                                                                              // a real 3D ring (round band with thickness, polished metal, hidden behind the finger), drawn from its photo
+    var spr = sel.sprite ? spriteOf(sel.sprite) : null, useMesh = !!(spr || (sel.mesh && window.NJ_RING3D)), T, cT, drop, pad, wc, wx, chh, mx0, mx1;
+    if (spr) {                                                                                                  // the ring as photographed ON a finger: its own wrap, shoulders and thickness, scaled to this finger
+      var hwm2 = FINGER_MM * 0.98 / 2 + 3.4, hhm2 = 7; pw = Math.round(hwm2 * 2 * mm); ph = Math.round(hhm2 * 2 * mm); pad = 0; T = 1; cT = 1; drop = 0;
+      wc = document.createElement('canvas'); wc.width = pw; wc.height = ph; wx = wc.getContext('2d'); wx.imageSmoothingQuality = 'high';
+      var sw = FINGER_MM * mm * (sel.spriteW || 1.04), sh = sw * spr.naturalHeight / spr.naturalWidth, cur = spr;
+      while (cur.width > sw * 2.2) { var hc = document.createElement('canvas'); hc.width = Math.round(cur.width / 2); hc.height = Math.round(cur.height / 2); var hx = hc.getContext('2d'); hx.imageSmoothingQuality = 'high'; hx.drawImage(cur, 0, 0, hc.width, hc.height); cur = hc; }
+      wx.filter = 'brightness(' + Math.min(0.98, Math.max(0.5, sk.light * 0.92)).toFixed(3) + ') contrast(1.04)'; wx.drawImage(cur, pw / 2 - sw / 2, ph / 2 - sh / 2 + (sel.spriteDy || 0) * mm, sw, sh); wx.filter = 'none';
+      wx.globalCompositeOperation = 'source-atop'; wx.fillStyle = 'rgba(' + sk.r + ',' + sk.g + ',' + sk.b + ',.07)'; wx.fillRect(0, 0, pw, ph); wx.globalCompositeOperation = 'source-over';
+      chh = FINGER_MM * mm * 0.5 * 0.98; mx0 = pw / 2 - chh; mx1 = pw / 2 + chh;
+      cv.dataset.mesh = 'sprite';
+    } else if (useMesh) {                                                                                       // a real 3D ring (round band with thickness, polished metal, hidden behind the finger), drawn from its photo
       var R3 = FINGER_MM * 0.98 / 2, hwm = R3 + 3.4, hhm = sel.tilt ? 9 : 7, ss = 3, fH = wmm * sel.fh, alb = meshAlbedo(sel);
       var m3 = window.NJ_RING3D.renderRing({ albedo: alb, R: R3, faceW: wmm, faceH: fH, uvH: wmm * sel.ch / sel.cw, shankH: sel.shankH, tFace: sel.tFace, dome: sel.dome, tilt: sel.tilt, geoH: sel.geoH, bump: sel.bump, tShank: sel.tShank, bevel: 0.3, ppm: mm * ss, halfW: hwm, halfH: hhm, metal: sel.metal, rough: sel.rough, roughMap: sel.satin ? alb._rough : null, cut: !!sel.cut3, env: sel.env * Math.min(1, sk.light) });
       pw = Math.round(hwm * 2 * mm); ph = Math.round(hhm * 2 * mm); pad = 0; T = 1; cT = 1; drop = 0;
