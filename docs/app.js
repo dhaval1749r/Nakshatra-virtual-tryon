@@ -178,7 +178,7 @@ function spriteOf(u) { var e = spriteCache[u]; if (!e) { e = spriteCache[u] = ne
 function meshAlbedo(p) {                                                                                      // the ring photo laid over plain silver, so the parts of the 3D band the photo does not cover are metal too
     if (meshAlb[p.id]) return meshAlb[p.id];
     var im = cuts[p.id], a = document.createElement('canvas'); a.width = im.naturalWidth; a.height = im.naturalHeight;
-    var x = a.getContext('2d'); if (!p.cut3) { x.fillStyle = '#b9bdc4'; x.fillRect(0, 0, a.width, a.height); } x.filter = 'contrast(' + (p.aCon || 1) + ') brightness(' + (p.aBri || 1) + ')'; x.drawImage(im, 0, 0);
+    var x = a.getContext('2d'); if (!p.cut3) { var ag = x.createLinearGradient(0, 0, 0, a.height); ag.addColorStop(0, '#e4e6ea'); ag.addColorStop(0.35, '#c3c7ce'); ag.addColorStop(0.7, '#9da2ab'); ag.addColorStop(1, '#7d828b'); x.fillStyle = ag; x.fillRect(0, 0, a.width, a.height); } x.filter = 'contrast(' + (p.aCon || 1) + ') brightness(' + (p.aBri || 1) + ')'; x.drawImage(im, 0, 0);
     if (p.sharpen) try {                                                                                      // unsharp mask on the stone face so every diamond keeps its facets and its setting
       var id = x.getImageData(0, 0, a.width, a.height), d = id.data, W = a.width, H = a.height, src = new Uint8ClampedArray(d), k = p.sharpen;
       for (var yy = 1; yy < H - 1; yy++) for (var xx = 1; xx < W - 1; xx++) { var o = (yy * W + xx) * 4;
