@@ -1007,6 +1007,11 @@ function meshAlbedo(p) {                                                        
     saveBlob(blob, 'nakshatra-' + lastName() + '.jpg');
   };
   $('#retry').onclick = function () { generate(); };
+  $('#photoreal').onclick = function () {   // the free way to a studio-quality photo: our team makes it with a professional AI editor and sends it back on WhatsApp
+    var it = catItem[selId] || {}, num = String(ST.whatsapp || '').replace(/\D/g, '');
+    var msg = 'Hi Nakshatra Jewellers, I tried ' + (it.name || 'a piece') + ' in your Try-On Studio. Please send me the photoreal version on my own photo. (I will attach my photo here.)';
+    window.open('https://wa.me/' + num + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+  };
   $('#shareWa').onclick = async function () {
     var blob = await resultBlob(); if (!blob) { setStatus('Could not create the image.', true); return; }
     var name = (catItem[selId] || {}).name || 'jewellery', text = 'I tried on ' + name + ' at Nakshatra Jewellers, Pune. Order or ask: https://wa.me/' + ST.whatsapp;
