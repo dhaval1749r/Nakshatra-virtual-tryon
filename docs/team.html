@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Photoreal helper - Nakshatra team</title>
+<style>
+:root{--ink:#1d130c;--dark:#120d09;--dark2:#241a12;--cream:#f3e2d0;--muted:#cdb89f;--gold:#c9a232;--gold2:#e6c968;--line:#4a3a22}
+*{box-sizing:border-box}
+body{margin:0;background:var(--dark);color:var(--cream);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+main{max-width:640px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:1.5rem;margin:0 0 4px;color:var(--gold2)}
+h2{font-size:1.05rem;margin:26px 0 10px;color:var(--gold2)}
+p{margin:0 0 12px;color:var(--muted)}
+.rings{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.rings button{background:var(--dark2);border:2px solid var(--line);border-radius:10px;padding:6px;color:var(--cream);cursor:pointer;font:inherit;font-size:.8rem}
+.rings button[aria-pressed=true]{border-color:var(--gold2)}
+.rings img{width:100%;aspect-ratio:1;object-fit:contain;background:#fff;border-radius:6px;display:block;margin-bottom:4px}
+.btn{display:inline-block;background:linear-gradient(180deg,var(--gold2),var(--gold));color:var(--ink);font-weight:700;border:0;border-radius:10px;padding:12px 16px;text-decoration:none;cursor:pointer;font:inherit;font-weight:700}
+.btn.ghost{background:transparent;color:var(--gold2);border:1px solid var(--gold)}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+textarea{width:100%;min-height:210px;background:var(--dark2);color:var(--cream);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;font-size:.9rem}
+label{display:block;margin:6px 0;color:var(--cream)}
+ol{padding-left:20px;margin:0;color:var(--cream)}
+ol li{margin:6px 0}
+.ok{color:#7fd88a;min-height:1.4em}
+.preview{display:block;max-width:100%;max-height:240px;margin:0 auto 10px;background:#fff;border-radius:10px}
+</style>
+</head>
+<body>
+<main>
+<h1>Photoreal try-on helper</h1>
+<p>For the shop team. The customer sends a hand photo on WhatsApp, you make the photoreal image in Google AI Studio (free web page) and send it back. This page gives you the ring photo and the exact prompt.</p>
+
+<h2>1. Choose the ring</h2>
+<div class="rings" id="rings"></div>
+<img class="preview" id="prev" alt="Selected ring">
+<div class="row">
+  <a class="btn ghost" id="dl" download>Download ring photo</a>
+</div>
+
+<h2>2. Copy the prompt</h2>
+<label><input type="checkbox" id="smaller"> Ring looks too big? Add the "smaller and lower" line</label>
+<textarea id="prompt" readonly></textarea>
+<div class="row">
+  <button class="btn" id="copy">Copy prompt</button>
+  <a class="btn ghost" href="https://aistudio.google.com/" target="_blank" rel="noopener">Open Google AI Studio</a>
+</div>
+<div class="ok" id="ok" role="status"></div>
+
+<h2>3. In AI Studio</h2>
+<ol>
+  <li>Sign in with Google and choose the image model (Nano Banana / Gemini image).</li>
+  <li>Upload the <b>customer's hand photo first</b>, then the ring photo from step 1.</li>
+  <li>Paste the prompt and run it.</li>
+  <li>Download the result and send it back on WhatsApp. Check the ring looks like the catalogue ring; if not, run again.</li>
+</ol>
+<p style="margin-top:14px">Free usage has a daily limit in AI Studio. The AI result is a visual preview, not a guarantee of the exact fit on the finger.</p>
+</main>
+<script>
+(function(){
+  var RINGS=[["pre-rings-01","Ring 01"],["pre-rings-02","Ring 02"],["pre-rings-06","Ring 06"],["pre-rings-08","Ring 08"]];
+  var BASE="Edit the first photo (a hand). Put the ring from the second photo on the ring finger, as if it is really worn. Keep the hand, skin, background, lighting and every other pixel of the first photo exactly as they are. Copy the ring's design exactly: same shape, stone layout, metal colours and proportions. The band must wrap round the finger and disappear behind the finger sides, with a realistic contact shadow and slight skin pressure, real metal with subtle reflections (not plastic, no excessive shine), individually visible diamonds. Match the photo's light, colour temperature and sharpness. The ring must have its natural real-world size: band width about 60-75% of the finger width, placed low on the finger above the knuckle fold, centred, perpendicular to the finger. Keep the ring's metal colours exactly as the product photo. Output only the edited photo at the same framing.";
+  var SMALL=" Make the ring about 15% smaller and sit it lower on the finger.";
+  var cur=RINGS[0][0];
+  var box=document.getElementById("rings"),prev=document.getElementById("prev"),dl=document.getElementById("dl"),ta=document.getElementById("prompt"),sm=document.getElementById("smaller"),ok=document.getElementById("ok");
+  function src(id){return "images/catalog/"+id+".jpg";}
+  function render(){
+    prev.src=src(cur); dl.href=src(cur); dl.setAttribute("download",cur+".jpg");
+    ta.value=BASE+(sm.checked?SMALL:"");
+    Array.prototype.forEach.call(box.children,function(b){b.setAttribute("aria-pressed",b.dataset.id===cur?"true":"false");});
+  }
+  RINGS.forEach(function(r){
+    var b=document.createElement("button"); b.type="button"; b.dataset.id=r[0];
+    var i=document.createElement("img"); i.src=src(r[0]); i.alt=r[1]; i.loading="lazy";
+    b.appendChild(i); b.appendChild(document.createTextNode(r[1]));
+    b.addEventListener("click",function(){cur=r[0];render();});
+    box.appendChild(b);
+  });
+  sm.addEventListener("change",render);
+  document.getElementById("copy").addEventListener("click",function(){
+    function done(){ok.textContent="Prompt copied.";}
+    function fallback(){ta.removeAttribute("readonly");ta.select();try{document.execCommand("copy");done();}catch(e){ok.textContent="Press and hold the text to copy it.";}ta.setAttribute("readonly","");}
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(ta.value).then(done,fallback);}else{fallback();}
+  });
+  render();
+})();
+</script>
+</body>
+</html>
