@@ -97,6 +97,7 @@
   var CFG = window.NAKSHATRA_TRYON || {};
   var SPACE = CFG.space || '', API = String(CFG.api || '').trim().replace(/\/+$/, '');
   var GRADIO = 'https://cdn.jsdelivr.net/npm/@gradio/client@1.19.1/+esm';
+  (function () { var w = document.getElementById('aiOptWrap'); if (w && (SPACE || API || CFG.geminiKey) && CFG.useAI !== true) w.hidden = false; })();   // customers can tick the photoreal option
   var cv = $('#cv'), ctx = cv.getContext('2d'), statusEl = $('#status');
   var sel = P[0] || {}, selId = '', selKind = 'ring', overlay = null, photo = null, photoBlob = null, W = 800, H = 600;
   var hand = null, ppm = 0, ring = { x: 0, y: 0, heading: 0 }, placed = false, manual = false;
@@ -242,6 +243,20 @@ function meshAlbedo(p) {                                                        
       var m3 = window.NJ_RING3D.renderRing({ albedo: alb, R: R3, faceW: wmm, faceH: fH, uvH: wmm * sel.ch / sel.cw, shankH: sel.shankH, tFace: sel.tFace, dome: sel.dome, tilt: sel.tilt, geoH: sel.geoH, bump: sel.bump, tShank: sel.tShank, bevel: 0.3, ppm: mm * ss, halfW: hwm, halfH: hhm, metal: sel.metal, rough: sel.rough, roughMap: sel.satin ? alb._rough : null, cut: !!sel.cut3, env: sel.env * Math.min(1, sk.light) });
       pw = Math.round(hwm * 2 * mm); ph = Math.round(hhm * 2 * mm); pad = 0; T = 1; cT = 1; drop = 0;
       wc = document.createElement('canvas'); wc.width = pw; wc.height = ph; wx = wc.getContext('2d'); wx.imageSmoothingQuality = 'high'; wx.drawImage(m3, 0, 0, pw, ph);
+      (function () {                                                                                            // integrate the render into THIS photo: curved-band shading, skin bounce light, the photo's own softness and grain (a crisp, clean ring on a soft, noisy photo is what reads as pasted when you zoom in)
+        var cyl = sel.cyl != null ? sel.cyl : 0.12, ccx = pw / 2, rr = FINGER_MM * mm * 0.5 * 0.98;
+        wx.globalCompositeOperation = 'source-atop';
+        var cg = wx.createLinearGradient(ccx - rr, 0, ccx + rr, 0);                                             // the band turns away from the light towards the finger's sides
+        cg.addColorStop(0, 'rgba(20,10,6,' + (cyl * 1.5).toFixed(3) + ')'); cg.addColorStop(0.2, 'rgba(20,10,6,' + (cyl * 0.5).toFixed(3) + ')'); cg.addColorStop(0.45, 'rgba(20,10,6,0)'); cg.addColorStop(0.55, 'rgba(20,10,6,0)'); cg.addColorStop(0.8, 'rgba(20,10,6,' + (cyl * 0.5).toFixed(3) + ')'); cg.addColorStop(1, 'rgba(20,10,6,' + (cyl * 1.5).toFixed(3) + ')');
+        wx.fillStyle = cg; wx.fillRect(0, 0, pw, ph);
+        var bh = (sel.fh || 0.3) * wmm * mm * 0.5, bg2 = wx.createLinearGradient(0, ph / 2 - bh, 0, ph / 2 + bh + 1.2 * mm);   // skin colour bounced up onto the lower edge of the metal
+        bg2.addColorStop(0, 'rgba(' + sk.r + ',' + sk.g + ',' + sk.b + ',0)'); bg2.addColorStop(0.55, 'rgba(' + sk.r + ',' + sk.g + ',' + sk.b + ',0)'); bg2.addColorStop(1, 'rgba(' + sk.r + ',' + sk.g + ',' + sk.b + ',.16)');
+        wx.fillStyle = bg2; wx.fillRect(0, 0, pw, ph); wx.globalCompositeOperation = 'source-over';
+        var sf = document.createElement('canvas'); sf.width = pw; sf.height = ph; var sx = sf.getContext('2d'); sx.filter = 'blur(' + Math.max(0.45, Math.min(1.2, 0.14 * mm)).toFixed(2) + 'px)'; sx.drawImage(wc, 0, 0); sx.filter = 'none';
+        wx.clearRect(0, 0, pw, ph); wx.drawImage(sf, 0, 0);
+        var sg = photoGrain(ring.x, ring.y + ux * 0, mm);                                                        // the photo's own noise level, measured on the skin beside the ring
+        if (sg > 0.6) { var gd = wx.getImageData(0, 0, pw, ph), g8 = gd.data; for (var gi = 0; gi < g8.length; gi += 4) if (g8[gi + 3] > 0) { var nz = (Math.random() + Math.random() + Math.random() - 1.5) * 2 * sg * 0.8; g8[gi] += nz; g8[gi + 1] += nz; g8[gi + 2] += nz; } wx.putImageData(gd, 0, 0); }
+      })();
       if (sel.tone) { wx.globalCompositeOperation = 'source-atop'; wx.fillStyle = 'rgba(28,16,10,' + sel.tone + ')'; wx.fillRect(0, 0, pw, ph); wx.globalCompositeOperation = 'source-over'; }   // solid-faced rings read whiter than the skin around them: settle them into this photo's light
       chh = FINGER_MM * mm * 0.5 * 0.98; mx0 = pw / 2 - chh; mx1 = pw / 2 + chh;
       cv.dataset.mesh = '1';
@@ -431,6 +446,13 @@ function meshAlbedo(p) {                                                        
   }
 
   /* average skin colour on the finger just above and below the ring, and how bright the photo is there */
+  function photoGrain(x, y, mm) {   // standard deviation of the photo's fine noise on a patch of skin next to the ring
+    var d = Math.round(mm * 11), x0 = Math.max(1, Math.min(W - 42, Math.round(x - 20))), y0 = Math.max(1, Math.min(H - 42, Math.round(y + d))), dt;
+    try { dt = photo.getContext('2d').getImageData(x0, y0, 40, 40).data; } catch (e) { return 0; }
+    var L = new Float32Array(1600), i, j, s2 = 0, n = 0; for (i = 0; i < 1600; i++) L[i] = 0.299 * dt[i * 4] + 0.587 * dt[i * 4 + 1] + 0.114 * dt[i * 4 + 2];
+    for (j = 1; j < 39; j++) for (i = 1; i < 39; i++) { var m9 = 0; for (var a = -1; a <= 1; a++) for (var b = -1; b <= 1; b++) m9 += L[(j + a) * 40 + i + b]; var df = L[j * 40 + i] - m9 / 9; s2 += df * df; n++; }
+    return Math.min(6, Math.sqrt(s2 / n) * 1.6);
+  }
   function skinAround(x, y, ux, uy, d) {
     var r = 0, g = 0, b = 0, n = 0, rr = Math.max(3, Math.round(d * 0.12));
     var pts = [[x + ux * d, y + uy * d], [x - ux * d, y - uy * d]];
@@ -833,6 +855,7 @@ function meshAlbedo(p) {                                                        
     var bin = atob(img.data), arr = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
     return { blob: new Blob([arr], { type: img.mimeType || img.mime_type || 'image/png' }) };
   }
+  function wantAI() { var b = document.getElementById('aiOpt'); return !!(b && b.checked); }
   async function aiGenerate() {
     var cat = aiCat();
     var jb = cat === 'ring' && cuts[sel.id] ? await jewelleryBlob() : await catalogBlob(selId);
@@ -849,7 +872,9 @@ function meshAlbedo(p) {                                                        
     var giveUp = new Promise(function (_, rej) { setTimeout(function () { rej(new Error('AI service not reachable')); }, 30000); });
     var mod = await Promise.race([import(GRADIO), giveUp]);
     var client = await Promise.race([mod.Client.connect(SPACE), giveUp]);
-    var res = await client.predict('/try_on', [customer, jewel, cat]);
+    var res = CFG.spaceKind === 'omnitry'
+      ? await client.predict('/generate', [customer, jewel, ({ ring: 'ring', earrings: 'earrings', bracelet: 'bracelet', necklace: 'necklace' })[cat] || 'ring', CFG.aiSteps || 20, 30, -1])   // OmniTry (free ZeroGPU Space): person photo, object photo, object class, steps, guidance, seed
+      : await client.predict('/try_on', [customer, jewel, cat]);
     var out = res && res.data && res.data[0], url = typeof out === 'string' ? out : (out && (out.url || out.path));
     if (!url) throw new Error('AI service returned no image');
     return fetchResult(url);
@@ -879,7 +904,7 @@ function meshAlbedo(p) {                                                        
     setBusy(true, 'Placing ' + name + ' on you…'); setStatus('Generating…');
     var wait = new Promise(function (r) { setTimeout(r, 1500); });
     var aiDone = false;
-    if (!!(API || SPACE || CFG.geminiKey) && CFG.useAI === true) {
+    if (!!(API || SPACE || CFG.geminiKey) && (CFG.useAI === true || wantAI())) {
       try {
         setBusy(true, 'Creating your try-on with AI. This can take up to a minute. Please keep this page open.');
         var tmo = new Promise(function (_, rej) { setTimeout(function () { rej(new Error('timeout')); }, 270000); });
@@ -902,7 +927,7 @@ function meshAlbedo(p) {                                                        
     generating = true; $('#generate').disabled = true; $('#save').disabled = true; openUrl = null;
     if (originalPhoto) { photo = originalPhoto; W = photo.width; H = photo.height; cv.width = W; cv.height = H; }
     var inClaude = !!(window.claude && window.claude.use);          // the Claude preview page cannot reach the AI service
-    var useAI = !!(API || SPACE || CFG.geminiKey) && CFG.useAI === true, done = false;   // AI image model only when config.js turns it on; the default keeps your photo exactly as it is
+    var useAI = !!(API || SPACE || CFG.geminiKey) && (CFG.useAI === true || wantAI()), done = false;   // AI image model only when config.js turns it on; the default keeps your photo exactly as it is
     try {
       if (useAI) {
         setBusy(true, 'Creating your try-on with AI. This can take up to a minute. Please keep this page open.');
