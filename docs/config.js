@@ -3,7 +3,8 @@
    api   = base URL of the FastAPI backend (backend/main.py or felo_server.py), for example "https://your-server.example.com".
    If neither can be reached, the page shows a quick preview made on the customer's device instead. */
 window.NAKSHATRA_TRYON = {
-  space: "Kunbyte/OmniTry",   // free Hugging Face Space (OmniTry, try-on for rings/earrings/bracelets/necklaces). Shared free GPU: it can be busy; then the on-device version is shown.
+  space: "",   // OmniTry Space was not reachable in testing, so it is switched off. Set to "Kunbyte/OmniTry" to try it again.
+  //   // free Hugging Face Space (OmniTry, try-on for rings/earrings/bracelets/necklaces). Shared free GPU: it can be busy; then the on-device version is shown.
   spaceKind: "omnitry",
   api: "",
   geminiKey: "",            // paste a free Google Gemini API key here (aistudio.google.com/apikey), then restrict it to this website's address
