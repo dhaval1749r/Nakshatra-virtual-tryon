@@ -9,6 +9,8 @@ window.NAKSHATRA_TRYON = {
   api: "",
   geminiKey: "",            // paste a free Google Gemini API key here (aistudio.google.com/apikey), then restrict it to this website's address
   geminiModel: "gemini-2.5-flash-image",
+  puter: true,              // Puter.js: customer taps "Photoreal AI", signs in with a free Puter account (their own AI allowance is used, the shop pays nothing). The result polishes the on-device ring; if it fails the on-device result stays.
+  puterModel: "google/gemini-nano-banana-2.1",
   useAI: false   // (the customer ticks "Photoreal AI" to use it)  // true = try the free AI service first (real fitting, shadow and light), and fall back to the on-device placement if it is busy or not reachable. false = on-device placement only.
 };
 

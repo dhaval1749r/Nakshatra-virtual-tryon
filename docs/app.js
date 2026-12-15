@@ -97,7 +97,7 @@
   var CFG = window.NAKSHATRA_TRYON || {};
   var SPACE = CFG.space || '', API = String(CFG.api || '').trim().replace(/\/+$/, '');
   var GRADIO = 'https://cdn.jsdelivr.net/npm/@gradio/client@1.19.1/+esm';
-  (function () { var w = document.getElementById('aiOptWrap'); if (w && (SPACE || API || CFG.geminiKey) && CFG.useAI !== true) w.hidden = false; })();   // customers can tick the photoreal option
+  (function () { var w = document.getElementById('aiOptWrap'); if (w && (SPACE || API || CFG.geminiKey || CFG.puter) && CFG.useAI !== true) w.hidden = false; })();   // customers can tick the photoreal option
   var cv = $('#cv'), ctx = cv.getContext('2d'), statusEl = $('#status');
   var sel = P[0] || {}, selId = '', selKind = 'ring', overlay = null, photo = null, photoBlob = null, W = 800, H = 600;
   var hand = null, ppm = 0, ring = { x: 0, y: 0, heading: 0 }, placed = false, manual = false;
@@ -855,6 +855,29 @@ function meshAlbedo(p) {                                                        
     var bin = atob(img.data), arr = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
     return { blob: new Blob([arr], { type: img.mimeType || img.mime_type || 'image/png' }) };
   }
+  /* Puter.js: free for the shop (each customer's own free Puter account pays for its AI use). It polishes the on-device result, so ring position and size stay exactly as placed. */
+  var PUTER_SRC = 'https://js.puter.com/v2/', puterLoad = null;
+  function loadPuter() {
+    if (window.puter) return Promise.resolve(window.puter);
+    if (!puterLoad) puterLoad = new Promise(function (res, rej) { var sc = document.createElement('script'); sc.src = PUTER_SRC; sc.onload = function () { window.puter ? res(window.puter) : rej(new Error('puter')); }; sc.onerror = function () { puterLoad = null; rej(new Error('puter script')); }; document.head.appendChild(sc); });
+    return puterLoad;
+  }
+  var PUTER_PROMPT = 'This photo is a hand with a ring already placed on the finger. Make that ring look like a real photographed ring that is actually worn: real polished metal with natural reflections (not flat, not plastic), the band wrapping round the finger and disappearing behind its sides, a soft contact shadow and slight skin pressure where the metal touches, individually visible diamonds, and the photo\'s own light, colour temperature, grain and sharpness. Keep the ring exactly where it is, with the same design, shape, size, stone layout and metal colours. Do not make the ring bigger. Keep the hand, skin, fingers, background and framing identical, pixel for pixel. No text, no border. Return only the edited photo.';
+  async function puterPolish() {         // draws the on-device result, sends it to Puter, returns the polished picture
+    var P = await loadPuter();
+    var sc = Math.min(1, 1280 / Math.max(cv.width, cv.height)), c = document.createElement('canvas'); c.width = Math.round(cv.width * sc); c.height = Math.round(cv.height * sc);
+    var cx = c.getContext('2d'); cx.drawImage(cv, 0, 0, c.width, c.height);
+    var b64 = c.toDataURL('image/jpeg', 0.92).split(',')[1];
+    var img = await P.ai.txt2img(PUTER_PROMPT, { model: CFG.puterModel || 'google/gemini-nano-banana-2.1', input_image: b64, input_image_mime_type: 'image/jpeg' });
+    if (!img || !img.src) throw new Error('Puter returned no image');
+    return img.src;
+  }
+  async function puterSignIn() {         // must run straight from the button tap, or the browser blocks the sign-in window
+    var P = await loadPuter();
+    if (P.auth && P.auth.isSignedIn && P.auth.isSignedIn()) return true;
+    await P.auth.signIn(); return true;
+  }
+  (function () { var b = document.getElementById('aiOpt'); if (b && CFG.puter) b.addEventListener('change', function () { if (b.checked) loadPuter().catch(function () { /* shown later */ }); }); })();
   function wantAI() { var b = document.getElementById('aiOpt'); return !!(b && b.checked); }
   async function aiGenerate() {
     var cat = aiCat();
@@ -927,6 +950,8 @@ function meshAlbedo(p) {                                                        
     generating = true; $('#generate').disabled = true; $('#save').disabled = true; openUrl = null;
     if (originalPhoto) { photo = originalPhoto; W = photo.width; H = photo.height; cv.width = W; cv.height = H; }
     var inClaude = !!(window.claude && window.claude.use);          // the Claude preview page cannot reach the AI service
+    var usePuter = !!CFG.puter && wantAI() && !(API || SPACE || CFG.geminiKey), puterOk = false;
+    if (usePuter) { try { setBusy(true, 'Signing in to Puter (free account)…'); puterOk = await puterSignIn(); } catch (e5) { puterOk = false; if (window.console) console.warn('Puter sign-in failed:', e5); } }
     var useAI = !!(API || SPACE || CFG.geminiKey) && (CFG.useAI === true || wantAI()), done = false;   // AI image model only when config.js turns it on; the default keeps your photo exactly as it is
     try {
       if (useAI) {
@@ -947,8 +972,17 @@ function meshAlbedo(p) {                                                        
       var wait = new Promise(function (r) { setTimeout(r, 1500); });
       photo = originalPhoto; W = photo.width; H = photo.height; cv.width = W; cv.height = H;
       var found = await localPreview(); await wait;
-      setStatus(!useAI && found ? 'Your ring is placed on your finger.' : (useAI ? 'The AI service is busy or not reachable right now, so this is a quick preview made on your device. Try again later for the AI version. ' : (inClaude ? 'Quick preview. The full AI try-on runs on the live website. ' : 'This is a quick preview made on your device. ')) +
-        (found ? '' : 'No hand was found, so tap the photo where the ring should go.'), !found);
+      var puterDone = false;
+      if (usePuter && puterOk && found) {
+        try {
+          setBusy(true, 'Making it photoreal with AI. This can take up to a minute. Please keep this page open.'); setStatus('Generating…');
+          var pu = await Promise.race([puterPolish(), new Promise(function (_, rej) { setTimeout(function () { rej(new Error('timeout')); }, 180000); })]);
+          await showImage(pu); puterDone = true;
+        } catch (e6) { if (window.console) console.warn('Puter AI failed:', e6); photo = originalPhoto; W = photo.width; H = photo.height; cv.width = W; cv.height = H; found = await localPreview(); }
+      }
+      if (puterDone) setStatus('Your photoreal AI try-on is ready. Please check the ring details against the real ring.');
+      else setStatus(usePuter && found ? 'The photoreal AI could not be reached (free sign-in needed, or the free allowance is used up), so this is the quick preview made on your device. ' : (!useAI && found ? 'Your ring is placed on your finger.' : (useAI ? 'The AI service is busy or not reachable right now, so this is a quick preview made on your device. Try again later for the AI version. ' : (inClaude ? 'Quick preview. The full AI try-on runs on the live website. ' : 'This is a quick preview made on your device. ')) +
+        (found ? '' : 'No hand was found, so tap the photo where the ring should go.')), !found && !puterDone);
     }
     setBusy(false); generating = false; $('#generate').disabled = false; $('#generate').textContent = '✦ Generate try-on'; $('#save').disabled = false; $('#shareWa').disabled = false;
   }
