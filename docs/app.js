@@ -97,7 +97,7 @@
   var CFG = window.NAKSHATRA_TRYON || {};
   var SPACE = CFG.space || '', API = String(CFG.api || '').trim().replace(/\/+$/, '');
   var GRADIO = 'https://cdn.jsdelivr.net/npm/@gradio/client@1.19.1/+esm';
-  (function () { var w = document.getElementById('aiOptWrap'); if (w && (SPACE || API || CFG.geminiKey || CFG.puter) && CFG.useAI !== true) w.hidden = false; })();   // customers can tick the photoreal option
+  (function () { var w = document.getElementById('aiOptWrap'); if (w && (SPACE || API || CFG.geminiKey) && !CFG.puter && CFG.useAI !== true) w.hidden = false; })();   // customers can tick the photoreal option
   var cv = $('#cv'), ctx = cv.getContext('2d'), statusEl = $('#status');
   var sel = P[0] || {}, selId = '', selKind = 'ring', overlay = null, photo = null, photoBlob = null, W = 800, H = 600;
   var hand = null, ppm = 0, ring = { x: 0, y: 0, heading: 0 }, placed = false, manual = false;
@@ -856,6 +856,7 @@ function meshAlbedo(p) {                                                        
     return { blob: new Blob([arr], { type: img.mimeType || img.mime_type || 'image/png' }) };
   }
   /* Puter.js: free for the shop (each customer's own free Puter account pays for its AI use). It polishes the on-device result, so ring position and size stay exactly as placed. */
+  if (CFG.puter) { var pbtn = document.getElementById('photoreal'); if (pbtn) { pbtn.hidden = true; pbtn.style.display = 'none'; } }
   var PUTER_SRC = 'https://js.puter.com/v2/', puterLoad = null;
   function loadPuter() {
     if (window.puter) return Promise.resolve(window.puter);
@@ -863,14 +864,20 @@ function meshAlbedo(p) {                                                        
     return puterLoad;
   }
   var PUTER_PROMPT = 'This photo is a hand with a ring already placed on the finger. Make that ring look like a real photographed ring that is actually worn: real polished metal with natural reflections (not flat, not plastic), the band wrapping round the finger and disappearing behind its sides, a soft contact shadow and slight skin pressure where the metal touches, individually visible diamonds, and the photo\'s own light, colour temperature, grain and sharpness. Keep the ring exactly where it is, with the same design, shape, size, stone layout and metal colours. Do not make the ring bigger. Keep the hand, skin, fingers, background and framing identical, pixel for pixel. No text, no border. Return only the edited photo.';
-  async function puterPolish() {         // draws the on-device result, sends it to Puter, returns the polished picture
+  function puterPromptFor(cat) {
+    if (cat === 'ring' || !cat) return PUTER_PROMPT;
+    var what = cat === 'earrings' ? 'pair of earrings' : cat === 'bracelet' ? 'bracelet or kada' : 'necklace or chain';
+    var how = cat === 'earrings' ? 'hanging naturally from the earlobes, following the ear and hair' : cat === 'bracelet' ? 'wrapping round the wrist, partly hidden behind it where it curves away' : 'lying on the collarbone and neck, hanging with a natural drape';
+    return 'This photo is a person with a ' + what + ' already placed on them. Make that jewellery look like a real photographed piece that is actually worn: real polished metal and stones with natural reflections (not flat, not plastic), ' + how + ', with soft contact shadows, individually visible stones, and the photo\'s own light, colour temperature, grain and sharpness. Keep the piece exactly where it is, with the same design, shape, size, stone layout and metal colours. Do not make it bigger. Keep the person, skin, hair, clothes, background and framing identical, pixel for pixel. No text, no border. Return only the edited photo.';
+  }
+  async function puterPolish(cat) {         // draws the on-device result, sends it to Puter, returns the polished picture
     var P = await loadPuter();
     var sc = Math.min(1, 1280 / Math.max(cv.width, cv.height)), c = document.createElement('canvas'); c.width = Math.round(cv.width * sc); c.height = Math.round(cv.height * sc);
     var wasWm = wmOn; wmOn = false; draw();          // send the photo without our watermark, or the AI copies it
     var cx = c.getContext('2d'); cx.drawImage(cv, 0, 0, c.width, c.height);
     wmOn = wasWm;
     var b64 = c.toDataURL('image/jpeg', 0.92).split(',')[1];
-    var img = await P.ai.txt2img(PUTER_PROMPT, { model: CFG.puterModel || 'google/gemini-nano-banana-2.1', input_image: b64, input_image_mime_type: 'image/jpeg' });
+    var img = await P.ai.txt2img(puterPromptFor(cat), { model: CFG.puterModel || 'google/gemini-nano-banana-2.1', input_image: b64, input_image_mime_type: 'image/jpeg' });
     if (!img || !img.src) throw new Error('Puter returned no image');
     return img.src;
   }
@@ -879,13 +886,13 @@ function meshAlbedo(p) {                                                        
     if (P.auth && P.auth.isSignedIn && P.auth.isSignedIn()) return true;
     await P.auth.signIn(); return true;
   }
-  (function () { var b = document.getElementById('aiOpt'); if (b && CFG.puter) b.addEventListener('change', function () { if (b.checked) loadPuter().catch(function () { /* shown later */ }); }); })();
+  if (CFG.puter) loadPuter().catch(function () { /* the on-device result is used instead */ });   // load early so the sign-in window opens straight from the Generate tap
   /* daily limit for the photoreal AI: counted in this browser, resets at midnight on the customer's phone */
   function aiDayKey() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
   function aiUsedToday() { try { var o = JSON.parse(localStorage.getItem('nj_ai_day') || '{}'); return o.d === aiDayKey() ? (o.n || 0) : 0; } catch (e) { return 0; } }
   function aiCountOne() { try { localStorage.setItem('nj_ai_day', JSON.stringify({ d: aiDayKey(), n: aiUsedToday() + 1 })); } catch (e) { /* storage blocked: no daily count */ } }
   function aiLimit() { return CFG.dailyLimit > 0 ? CFG.dailyLimit : 12; }
-  function wantAI() { var b = document.getElementById('aiOpt'); return !!(b && b.checked); }
+  function wantAI() { if (CFG.puter) return true; var b = document.getElementById('aiOpt'); return !!(b && b.checked); }   // with Puter the photoreal AI is automatic: no tick box
   async function aiGenerate() {
     var cat = aiCat();
     var jb = cat === 'ring' && cuts[sel.id] ? await jewelleryBlob() : await catalogBlob(selId);
@@ -934,6 +941,9 @@ function meshAlbedo(p) {                                                        
     setBusy(true, 'Placing ' + name + ' on you…'); setStatus('Generating…');
     var wait = new Promise(function (r) { setTimeout(r, 1500); });
     var aiDone = false;
+    var usePuter = !!CFG.puter && !(API || SPACE || CFG.geminiKey), puterOk = false, limitHit = false;
+    if (usePuter && aiUsedToday() >= aiLimit()) { limitHit = true; usePuter = false; }
+    if (usePuter) { try { setBusy(true, 'Signing in to Puter (free account)…'); puterOk = await puterSignIn(); } catch (e8) { puterOk = false; if (window.console) console.warn('Puter sign-in failed:', e8); } setBusy(true, 'Placing ' + name + ' on you…'); }
     if (!!(API || SPACE || CFG.geminiKey) && (CFG.useAI === true || wantAI())) {
       try {
         setBusy(true, 'Creating your try-on with AI. This can take up to a minute. Please keep this page open.');
@@ -945,9 +955,16 @@ function meshAlbedo(p) {                                                        
     }
     if (!aiDone) { try { overlay = await window.NJTry.run(selId, photo, W, H, photoBlob); } catch (e) { err = e; overlay = null; } }
     await wait; draw();
+    if (usePuter && puterOk && !aiDone && overlay && !err) {
+      try {
+        setBusy(true, 'Making it photoreal with AI. This can take up to a minute. Please keep this page open.'); setStatus('Generating…');
+        var pu2 = await Promise.race([puterPolish(aiCat()), new Promise(function (_, rej) { setTimeout(function () { rej(new Error('timeout')); }, 180000); })]);
+        await showImage(pu2); overlay = null; aiDone = true; aiCountOne();
+      } catch (e9) { if (window.console) console.warn('Puter AI failed:', e9); draw(); }
+    }
     setBusy(false); generating = false; $('#generate').disabled = false; $('#generate').textContent = '✦ Generate try-on';
     if (err) setStatus(err.message && !/^(image |load |timeout|no try)/.test(err.message) ? err.message : 'Sorry, I could not place this piece on that photo. Please try a clearer photo.', true);
-    else { setStatus(aiDone ? 'Your AI try-on is ready. Please check the piece details against the real piece.' : 'Your try-on is ready. Colours can look slightly different on screen.'); $('#save').disabled = false; $('#shareWa').disabled = false; }
+    else { setStatus(aiDone ? 'Your photoreal AI try-on is ready. Please check the piece details against the real piece.' : (limitHit ? 'You have used today\'s ' + aiLimit() + ' photoreal AI tries, so this is the quick preview made on your device. Please try the photoreal version again tomorrow.' : (CFG.puter ? 'The photoreal AI could not be reached (free sign-in needed, or the free allowance is used up), so this is the quick preview made on your device.' : 'Your try-on is ready. Colours can look slightly different on screen.'))); $('#save').disabled = false; $('#shareWa').disabled = false; }
   }
   async function generate() {
     if (!photo || generating) return;
@@ -985,7 +1002,7 @@ function meshAlbedo(p) {                                                        
       if (usePuter && puterOk && found) {
         try {
           setBusy(true, 'Making it photoreal with AI. This can take up to a minute. Please keep this page open.'); setStatus('Generating…');
-          var pu = await Promise.race([puterPolish(), new Promise(function (_, rej) { setTimeout(function () { rej(new Error('timeout')); }, 180000); })]);
+          var pu = await Promise.race([puterPolish('ring'), new Promise(function (_, rej) { setTimeout(function () { rej(new Error('timeout')); }, 180000); })]);
           await showImage(pu); puterDone = true; aiCountOne();
         } catch (e6) { if (window.console) console.warn('Puter AI failed:', e6); photo = originalPhoto; W = photo.width; H = photo.height; cv.width = W; cv.height = H; found = await localPreview(); }
       }
