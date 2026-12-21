@@ -880,6 +880,11 @@ function meshAlbedo(p) {                                                        
     await P.auth.signIn(); return true;
   }
   (function () { var b = document.getElementById('aiOpt'); if (b && CFG.puter) b.addEventListener('change', function () { if (b.checked) loadPuter().catch(function () { /* shown later */ }); }); })();
+  /* daily limit for the photoreal AI: counted in this browser, resets at midnight on the customer's phone */
+  function aiDayKey() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+  function aiUsedToday() { try { var o = JSON.parse(localStorage.getItem('nj_ai_day') || '{}'); return o.d === aiDayKey() ? (o.n || 0) : 0; } catch (e) { return 0; } }
+  function aiCountOne() { try { localStorage.setItem('nj_ai_day', JSON.stringify({ d: aiDayKey(), n: aiUsedToday() + 1 })); } catch (e) { /* storage blocked: no daily count */ } }
+  function aiLimit() { return CFG.dailyLimit > 0 ? CFG.dailyLimit : 12; }
   function wantAI() { var b = document.getElementById('aiOpt'); return !!(b && b.checked); }
   async function aiGenerate() {
     var cat = aiCat();
@@ -953,6 +958,8 @@ function meshAlbedo(p) {                                                        
     if (originalPhoto) { photo = originalPhoto; W = photo.width; H = photo.height; cv.width = W; cv.height = H; }
     var inClaude = !!(window.claude && window.claude.use);          // the Claude preview page cannot reach the AI service
     var usePuter = !!CFG.puter && wantAI() && !(API || SPACE || CFG.geminiKey), puterOk = false;
+    var limitHit = usePuter && aiUsedToday() >= aiLimit();
+    if (limitHit) usePuter = false;
     if (usePuter) { try { setBusy(true, 'Signing in to Puter (free account)…'); puterOk = await puterSignIn(); } catch (e5) { puterOk = false; if (window.console) console.warn('Puter sign-in failed:', e5); } }
     var useAI = !!(API || SPACE || CFG.geminiKey) && (CFG.useAI === true || wantAI()), done = false;   // AI image model only when config.js turns it on; the default keeps your photo exactly as it is
     try {
@@ -979,10 +986,11 @@ function meshAlbedo(p) {                                                        
         try {
           setBusy(true, 'Making it photoreal with AI. This can take up to a minute. Please keep this page open.'); setStatus('Generating…');
           var pu = await Promise.race([puterPolish(), new Promise(function (_, rej) { setTimeout(function () { rej(new Error('timeout')); }, 180000); })]);
-          await showImage(pu); puterDone = true;
+          await showImage(pu); puterDone = true; aiCountOne();
         } catch (e6) { if (window.console) console.warn('Puter AI failed:', e6); photo = originalPhoto; W = photo.width; H = photo.height; cv.width = W; cv.height = H; found = await localPreview(); }
       }
       if (puterDone) setStatus('Your photoreal AI try-on is ready. Please check the ring details against the real ring.');
+      else if (limitHit) setStatus('You have used today\'s ' + aiLimit() + ' photoreal AI tries, so this is the quick preview made on your device. Please try the photoreal version again tomorrow.', false);
       else setStatus(usePuter && found ? 'The photoreal AI could not be reached (free sign-in needed, or the free allowance is used up), so this is the quick preview made on your device. ' : (!useAI && found ? 'Your ring is placed on your finger.' : (useAI ? 'The AI service is busy or not reachable right now, so this is a quick preview made on your device. Try again later for the AI version. ' : (inClaude ? 'Quick preview. The full AI try-on runs on the live website. ' : 'This is a quick preview made on your device. ')) +
         (found ? '' : 'No hand was found, so tap the photo where the ring should go.')), !found && !puterDone);
     }
