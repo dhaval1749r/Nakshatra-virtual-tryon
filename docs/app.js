@@ -254,8 +254,19 @@ function meshAlbedo(p) {                                                        
         wx.fillStyle = bg2; wx.fillRect(0, 0, pw, ph); wx.globalCompositeOperation = 'source-over';
         var sf = document.createElement('canvas'); sf.width = pw; sf.height = ph; var sx = sf.getContext('2d'); sx.filter = 'blur(' + Math.max(0.45, Math.min(1.2, 0.14 * mm)).toFixed(2) + 'px)'; sx.drawImage(wc, 0, 0); sx.filter = 'none';
         wx.clearRect(0, 0, pw, ph); wx.drawImage(sf, 0, 0);
+        try {                                                                                                   // in strong light silver is bright: if the ring came out duller than the skin beside it, it reads as grey stone, so lift it to match this photo's light
+          var ld = wx.getImageData(0, 0, pw, ph).data, ls = 0, lc = 0;
+          for (var li = 0; li < ld.length; li += 16) if (ld[li + 3] > 200) { ls += 0.299 * ld[li] + 0.587 * ld[li + 1] + 0.114 * ld[li + 2]; lc++; }
+          var rml = lc ? ls / lc : 0, skl2 = 0.299 * sk.r + 0.587 * sk.g + 0.114 * sk.b, tgl = Math.min(215, skl2 * (sel.liftTo || 0.95));
+          cv.dataset.rl = Math.round(rml) + '/' + Math.round(tgl);
+          if (rml > 0 && rml < tgl * 0.9) {
+            var lf = Math.min(1.4, tgl / rml), lt = document.createElement('canvas'); lt.width = pw; lt.height = ph; var ltx = lt.getContext('2d');
+            ltx.filter = 'brightness(' + lf.toFixed(3) + ') contrast(1.12)'; ltx.drawImage(wc, 0, 0); ltx.filter = 'none';
+            wx.globalCompositeOperation = 'source-over'; wx.clearRect(0, 0, pw, ph); wx.drawImage(lt, 0, 0);
+          }
+        } catch (e4) { /* keep as is */ }
         var sg = photoGrain(ring.x, ring.y + ux * 0, mm);                                                        // the photo's own noise level, measured on the skin beside the ring
-        if (sg > 0.6) { var gd = wx.getImageData(0, 0, pw, ph), g8 = gd.data; for (var gi = 0; gi < g8.length; gi += 4) if (g8[gi + 3] > 0) { var nz = (Math.random() + Math.random() + Math.random() - 1.5) * 2 * sg * 0.8; g8[gi] += nz; g8[gi + 1] += nz; g8[gi + 2] += nz; } wx.putImageData(gd, 0, 0); }
+        if (sg > 0.6) { var gd = wx.getImageData(0, 0, pw, ph), g8 = gd.data; for (var gi = 0; gi < g8.length; gi += 4) if (g8[gi + 3] > 0) { var nz = (Math.random() + Math.random() + Math.random() - 1.5) * 2 * sg * 0.5; g8[gi] += nz; g8[gi + 1] += nz; g8[gi + 2] += nz; } wx.putImageData(gd, 0, 0); }
       })();
       if (sel.tone) { wx.globalCompositeOperation = 'source-atop'; wx.fillStyle = 'rgba(28,16,10,' + sel.tone + ')'; wx.fillRect(0, 0, pw, ph); wx.globalCompositeOperation = 'source-over'; }   // solid-faced rings read whiter than the skin around them: settle them into this photo's light
       chh = FINGER_MM * mm * 0.5 * 0.98; mx0 = pw / 2 - chh; mx1 = pw / 2 + chh;
