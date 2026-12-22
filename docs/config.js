@@ -11,7 +11,8 @@ window.NAKSHATRA_TRYON = {
   geminiModel: "gemini-2.5-flash-image",
   puter: true,              // Puter.js: customer taps "Photoreal AI", signs in with a free Puter account (their own AI allowance is used, the shop pays nothing). The result polishes the on-device ring; if it fails the on-device result stays.
   dailyLimit: 12,           // photoreal AI tries per customer (per browser) per day
-  puterModel: "google/gemini-nano-banana-2.1",
+  puterModels: ["openai/gpt-image-2.5-flare", "google/gemini-3.1-flash-lite-image"],   // cheapest first: ~$0.006 per image, then ~$0.034. The first one that works is used.
+  puterModel: "google/gemini-3.1-flash-lite-image",
   useAI: false   // (the customer ticks "Photoreal AI" to use it)  // true = try the free AI service first (real fitting, shadow and light), and fall back to the on-device placement if it is busy or not reachable. false = on-device placement only.
 };
 

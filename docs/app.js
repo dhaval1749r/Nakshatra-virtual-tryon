@@ -877,9 +877,18 @@ function meshAlbedo(p) {                                                        
     var cx = c.getContext('2d'); cx.drawImage(cv, 0, 0, c.width, c.height);
     wmOn = wasWm;
     var b64 = c.toDataURL('image/jpeg', 0.92).split(',')[1];
-    var img = await P.ai.txt2img(puterPromptFor(cat), { model: CFG.puterModel || 'google/gemini-nano-banana-2.1', input_image: b64, input_image_mime_type: 'image/jpeg' });
-    if (!img || !img.src) throw new Error('Puter returned no image');
-    return img.src;
+    var models = (CFG.puterModels && CFG.puterModels.length ? CFG.puterModels : [CFG.puterModel || 'google/gemini-3.1-flash-lite-image']), lastErr = null;
+    for (var mi = 0; mi < models.length; mi++) {   // cheapest model first; a failure other than 'no allowance' moves on to the next one
+      try {
+        var img = await P.ai.txt2img(puterPromptFor(cat), { model: models[mi], input_image: b64, input_image_mime_type: 'image/jpeg' });
+        if (img && img.src) return img.src;
+        lastErr = new Error('Puter returned no image');
+      } catch (e) {
+        lastErr = e; var txt = ''; try { txt = (e && (e.code || e.message || (e.error && (e.error.code || e.error.message)))) + ' ' + JSON.stringify(e); } catch (e2) { txt = String(e); }
+        if (/insufficient|402|funds|allowance|quota/i.test(txt)) throw e;   // allowance used up: the other models would fail too
+      }
+    }
+    throw lastErr || new Error('Puter returned no image');
   }
   async function puterSignIn() {         // must run straight from the button tap, or the browser blocks the sign-in window
     var P = await loadPuter();
