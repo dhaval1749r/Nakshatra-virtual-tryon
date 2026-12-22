@@ -9,7 +9,7 @@ window.NAKSHATRA_TRYON = {
   api: "",
   geminiKey: "",            // paste a free Google Gemini API key here (aistudio.google.com/apikey), then restrict it to this website's address
   geminiModel: "gemini-2.5-flash-image",
-  puter: true,              // Puter.js: customer taps "Photoreal AI", signs in with a free Puter account (their own AI allowance is used, the shop pays nothing). The result polishes the on-device ring; if it fails the on-device result stays.
+  puter: false,              // Puter.js: customer taps "Photoreal AI", signs in with a free Puter account (their own AI allowance is used, the shop pays nothing). The result polishes the on-device ring; if it fails the on-device result stays.
   dailyLimit: 12,           // photoreal AI tries per customer (per browser) per day
   puterModels: ["openai/gpt-image-2.5-flare", "google/gemini-3.1-flash-lite-image"],   // cheapest first: ~$0.006 per image, then ~$0.034. The first one that works is used.
   puterModel: "google/gemini-3.1-flash-lite-image",

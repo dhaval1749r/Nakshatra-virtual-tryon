@@ -257,10 +257,10 @@ function meshAlbedo(p) {                                                        
         try {                                                                                                   // in strong light silver is bright: if the ring came out duller than the skin beside it, it reads as grey stone, so lift it to match this photo's light
           var ld = wx.getImageData(0, 0, pw, ph).data, ls = 0, lc = 0;
           for (var li = 0; li < ld.length; li += 16) if (ld[li + 3] > 200) { ls += 0.299 * ld[li] + 0.587 * ld[li + 1] + 0.114 * ld[li + 2]; lc++; }
-          var rml = lc ? ls / lc : 0, skl2 = 0.299 * sk.r + 0.587 * sk.g + 0.114 * sk.b, tgl = Math.min(215, skl2 * (sel.liftTo || 0.95));
+          var rml = lc ? ls / lc : 0, skl2 = 0.299 * sk.r + 0.587 * sk.g + 0.114 * sk.b, tgl = Math.min(215, skl2 * (sel.liftTo || 1.0));
           cv.dataset.rl = Math.round(rml) + '/' + Math.round(tgl);
           if (rml > 0 && rml < tgl * 0.9) {
-            var lf = Math.min(1.4, tgl / rml), lt = document.createElement('canvas'); lt.width = pw; lt.height = ph; var ltx = lt.getContext('2d');
+            var lf = Math.min(1.5, tgl / rml), lt = document.createElement('canvas'); lt.width = pw; lt.height = ph; var ltx = lt.getContext('2d');
             ltx.filter = 'brightness(' + lf.toFixed(3) + ') contrast(1.12)'; ltx.drawImage(wc, 0, 0); ltx.filter = 'none';
             wx.globalCompositeOperation = 'source-over'; wx.clearRect(0, 0, pw, ph); wx.drawImage(lt, 0, 0);
           }
