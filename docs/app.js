@@ -265,23 +265,6 @@ function meshAlbedo(p) {                                                        
             wx.globalCompositeOperation = 'source-over'; wx.clearRect(0, 0, pw, ph); wx.drawImage(lt, 0, 0);
           }
         } catch (e4) { /* keep as is */ }
-        try {                                                                                                   // polished metal: bright facets get brighter, dull ones a touch darker (more sparkle), plus a soft window reflection across the top of the band
-          var pol = sel.polish != null ? sel.polish : 1;
-          if (pol > 0) {
-            var pd = wx.getImageData(0, 0, pw, ph), p8 = pd.data, pm = 0, pc = 0, pi;
-            for (pi = 0; pi < p8.length; pi += 16) if (p8[pi + 3] > 200) { pm += 0.299 * p8[pi] + 0.587 * p8[pi + 1] + 0.114 * p8[pi + 2]; pc++; }
-            pm = pc ? pm / pc : 0;
-            if (pm > 0) for (pi = 0; pi < p8.length; pi += 4) if (p8[pi + 3] > 0) {
-              var pl = 0.299 * p8[pi] + 0.587 * p8[pi + 1] + 0.114 * p8[pi + 2], pr = pl / pm;
-              if (pr > 1.1) { var pb = Math.min(1, (pr - 1.1) / 0.5) * 0.6 * pol; p8[pi] += (255 - p8[pi]) * pb; p8[pi + 1] += (255 - p8[pi + 1]) * pb; p8[pi + 2] += (255 - p8[pi + 2]) * pb; }
-              else if (pr < 0.88) { var pk = 1 - Math.min(1, (0.88 - pr) / 0.5) * 0.14 * pol; p8[pi] *= pk; p8[pi + 1] *= pk; p8[pi + 2] *= pk; }
-            }
-            wx.putImageData(pd, 0, 0);
-            var rf = wx.createLinearGradient(0, 0, pw, 0), cxm = pw / 2, bw = Math.max(1, FINGER_MM * mm * 0.98);
-            rf.addColorStop(0, 'rgba(255,255,255,0)'); rf.addColorStop(Math.max(0, 0.5 - 0.40 * bw / pw), 'rgba(255,255,255,0)'); rf.addColorStop(Math.max(0, 0.5 - 0.22 * bw / pw), 'rgba(255,255,255,' + (0.20 * pol).toFixed(3) + ')'); rf.addColorStop(Math.max(0, 0.5 - 0.06 * bw / pw), 'rgba(255,255,255,0)'); rf.addColorStop(Math.min(1, 0.5 + 0.20 * bw / pw), 'rgba(255,255,255,' + (0.11 * pol).toFixed(3) + ')'); rf.addColorStop(Math.min(1, 0.5 + 0.32 * bw / pw), 'rgba(255,255,255,0)'); rf.addColorStop(1, 'rgba(255,255,255,0)');
-            wx.globalCompositeOperation = 'source-atop'; wx.fillStyle = rf; wx.fillRect(0, 0, pw, ph); wx.globalCompositeOperation = 'source-over';
-          }
-        } catch (e5) { /* keep as is */ }
         var sg = photoGrain(ring.x, ring.y + ux * 0, mm);                                                        // the photo's own noise level, measured on the skin beside the ring
         if (sg > 0.6) { var gd = wx.getImageData(0, 0, pw, ph), g8 = gd.data; for (var gi = 0; gi < g8.length; gi += 4) if (g8[gi + 3] > 0) { var nz = (Math.random() + Math.random() + Math.random() - 1.5) * 2 * sg * 0.5; g8[gi] += nz; g8[gi + 1] += nz; g8[gi + 2] += nz; } wx.putImageData(gd, 0, 0); }
       })();
