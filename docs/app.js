@@ -265,6 +265,7 @@ function meshAlbedo(p) {                                                        
             wx.globalCompositeOperation = 'source-over'; wx.clearRect(0, 0, pw, ph); wx.drawImage(lt, 0, 0);
           }
         } catch (e4) { /* keep as is */ }
+        try { finishMetal(wx, pw, ph, sk, sel.fin != null ? sel.fin : (CFG.finish != null ? CFG.finish : 1), mm); } catch (e6) { /* keep as is */ }   // real-metal finish: deep reflections, bright highlights, a broken specular streak, warm bounce from the skin
         var sg = photoGrain(ring.x, ring.y + ux * 0, mm);                                                        // the photo's own noise level, measured on the skin beside the ring
         if (sg > 0.6) { var gd = wx.getImageData(0, 0, pw, ph), g8 = gd.data; for (var gi = 0; gi < g8.length; gi += 4) if (g8[gi + 3] > 0) { var nz = (Math.random() + Math.random() + Math.random() - 1.5) * 2 * sg * 0.5; g8[gi] += nz; g8[gi + 1] += nz; g8[gi + 2] += nz; } wx.putImageData(gd, 0, 0); }
       })();
@@ -457,6 +458,64 @@ function meshAlbedo(p) {                                                        
   }
 
   /* average skin colour on the finger just above and below the ring, and how bright the photo is there */
+  /* Real-metal finish, applied to the ring layer only (nothing outside the ring's own pixels changes). A polished band is not evenly bright:
+     it mirrors a bright sky on top, a dark horizon band in the middle and warm ground/skin underneath, with a thin hard highlight where the light grazes it. */
+  function finishMetal(wx, pw, ph, sk, amt, mm) {
+    if (!(amt > 0)) return;
+    var id = wx.getImageData(0, 0, pw, ph), d = id.data, x, y, i, n = 0, sum = 0, top = new Int16Array(pw), bot = new Int16Array(pw);
+    for (x = 0; x < pw; x++) { top[x] = -1; bot[x] = -1; for (y = 0; y < ph; y++) if (d[(y * pw + x) * 4 + 3] > 128) { if (top[x] < 0) top[x] = y; bot[x] = y; } }
+    for (i = 0; i < d.length; i += 16) if (d[i + 3] > 200) { sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; n++; }
+    var m = n ? sum / n : 0; if (m < 20) return; var tgt = Math.min(m, (0.299 * sk.r + 0.587 * sk.g + 0.114 * sk.b) * (0.80 + 0.04 * (1 - Math.min(1, amt))));   // silver sits a little below the skin's brightness, its highlights above
+    var bump = function (v, c, w) { var t = (v - c) / w; return Math.exp(-t * t); };
+    var minX = pw, maxX = 0; for (x = 0; x < pw; x++) if (top[x] >= 0) { if (x < minX) minX = x; if (x > maxX) maxX = x; }
+    var spanX = Math.max(1, maxX - minX);
+    for (y = 0; y < ph; y++) for (x = 0; x < pw; x++) {
+      i = (y * pw + x) * 4; var a = d[i + 3]; if (a < 8 || top[x] < 0) continue;
+      var L = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2], r = Math.max(0.05, L / m), hgt = Math.max(2, bot[x] - top[x]), v = Math.min(1, Math.max(0, (y - top[x]) / hgt));
+      var r2 = r < 1 ? 1 - (1 - r) * (1 + 0.5 * amt) : 1 + (r - 1) * (1 + 0.45 * amt);
+      var env = 1 + amt * (0.30 * bump(v, 0.1, 0.11) - 0.30 * bump(v, 0.55, 0.2) - 0.10 * bump(v, 0.97, 0.06) + 0.07 * bump(v, 0.86, 0.08));
+      var t = Math.max(0.12, r2 * env) * tgt / m, sc = t * m / Math.max(1, L), R = d[i] * sc, G = d[i + 1] * sc, B = d[i + 2] * sc;
+      if (t > 1.12) { var wm = Math.min(1, (t - 1.12) / 0.8) * 0.22 * amt; R += (255 - R) * wm; G += (255 - G) * wm; B += (255 - B) * wm; }
+      if (v > 0.78) { var bw = Math.min(1, (v - 0.78) / 0.22) * 0.16 * amt; R += (sk.r - R) * bw; G += (sk.g - G) * bw; B += (sk.b - B) * bw; }
+      d[i] = R > 255 ? 255 : R < 0 ? 0 : R; d[i + 1] = G > 255 ? 255 : G < 0 ? 0 : G; d[i + 2] = B > 255 ? 255 : B < 0 ? 0 : B;
+    }
+    for (x = minX; x <= maxX; x++) {                                                                              // the thin specular streak: hard, bright, broken up along the band, gone where the band turns away
+      if (top[x] < 0) continue;
+      var fx = (x - minX) / spanX, fade = Math.min(1, fx / 0.1, (1 - fx) / 0.1), br = 0.35 + 0.65 * Math.pow(0.5 + 0.5 * Math.sin(fx * 17.0 + 1.3) * Math.sin(fx * 6.1 + 0.4), 1.3), hh = bot[x] - top[x];
+      if (hh < 4) continue; var yc = top[x] + hh * 0.17;
+      for (y = Math.max(0, Math.floor(yc - 3)); y <= Math.min(ph - 1, Math.ceil(yc + 3)); y++) {
+        i = (y * pw + x) * 4; if (d[i + 3] < 128) continue; var k = Math.exp(-Math.pow((y - yc) / Math.max(0.8, hh * 0.035), 2)) * fade * br * 0.62 * amt;
+        d[i] += (255 - d[i]) * k; d[i + 1] += (255 - d[i + 1]) * k; d[i + 2] += (255 - d[i + 2]) * k;
+      }
+    }
+    wx.putImageData(id, 0, 0);
+    var cand = [], gx, gy, gp, gl2, st = Math.max(2, Math.round(mm * 0.18));                                         // diamond glints: the brightest facets get a small four-point flare (and a touch of fire), like light catching real stones
+    var lum = function (q) { return 0.299 * d[q] + 0.587 * d[q + 1] + 0.114 * d[q + 2]; };
+    for (gy = 4; gy < ph - 4; gy += st) for (gx = 4; gx < pw - 4; gx += st) {
+      gp = (gy * pw + gx) * 4; if (d[gp + 3] < 220) continue; gl2 = lum(gp); if (gl2 < tgt * 1.25) continue;
+      var nb = (lum(gp - 16) + lum(gp + 16) + lum(gp - 4 * pw * 4) + lum(gp + 4 * pw * 4)) / 4; if (gl2 - nb < 14) continue;
+      cand.push([gx, gy, gl2 - nb]);
+    }
+    cand.sort(function (a, b) { return b[2] - a[2]; });
+    var used = [], maxG = Math.round(6 + 12 * amt), q, ok, ci, ui;
+    wx.save(); wx.globalCompositeOperation = 'source-atop';
+    for (ci = 0; ci < cand.length && used.length < maxG; ci++) {
+      q = cand[ci]; ok = true; for (ui = 0; ui < used.length; ui++) if (Math.abs(used[ui][0] - q[0]) < mm * 2.2 || Math.abs(used[ui][1] - q[1]) < mm * 1.0 && Math.abs(used[ui][0] - q[0]) < mm * 4) { ok = false; break; }
+      if (!ok) continue; used.push(q);
+      var rad = mm * (0.5 + 0.7 * Math.min(1, q[2] / 70)) * (0.85 + 0.3 * ((ci * 37) % 5) / 4), al = Math.min(0.95, 0.55 + q[2] / 120) * Math.min(1, amt);
+      var rg = wx.createRadialGradient(q[0], q[1], 0, q[0], q[1], rad * 0.9); rg.addColorStop(0, 'rgba(255,255,255,' + al.toFixed(2) + ')'); rg.addColorStop(0.35, 'rgba(255,255,255,' + (al * 0.35).toFixed(2) + ')'); rg.addColorStop(1, 'rgba(255,255,255,0)');
+      wx.fillStyle = rg; wx.fillRect(q[0] - rad, q[1] - rad, rad * 2, rad * 2);
+      wx.lineCap = 'round';
+      for (var arm = 0; arm < 2; arm++) {
+        var ag = wx.createLinearGradient(arm ? q[0] : q[0] - rad * 1.25, arm ? q[1] - rad * 1.25 : q[1], arm ? q[0] : q[0] + rad * 1.25, arm ? q[1] + rad * 1.25 : q[1]);
+        ag.addColorStop(0, 'rgba(255,255,255,0)'); ag.addColorStop(0.5, 'rgba(255,255,255,' + (al * 0.9).toFixed(2) + ')'); ag.addColorStop(1, 'rgba(255,255,255,0)');
+        wx.fillStyle = ag; if (arm) wx.fillRect(q[0] - Math.max(0.5, rad * 0.07), q[1] - rad * 1.25, Math.max(1, rad * 0.14), rad * 2.5); else wx.fillRect(q[0] - rad * 1.25, q[1] - Math.max(0.5, rad * 0.07), rad * 2.5, Math.max(1, rad * 0.14));
+      }
+      wx.fillStyle = (ci % 2 ? 'rgba(255,190,170,' : 'rgba(170,205,255,') + (0.3 * amt).toFixed(2) + ')'; wx.fillRect(q[0] + rad * 0.25, q[1] - rad * 0.1, Math.max(1, rad * 0.5), Math.max(1, rad * 0.3));
+    }
+    wx.restore();
+    try { cv.dataset.fin = Math.round(m) + '>' + Math.round(tgt) + ' g' + used.length; } catch (e) { }
+  }
   function photoGrain(x, y, mm) {   // standard deviation of the photo's fine noise on a patch of skin next to the ring
     var d = Math.round(mm * 11), x0 = Math.max(1, Math.min(W - 42, Math.round(x - 20))), y0 = Math.max(1, Math.min(H - 42, Math.round(y + d))), dt;
     try { dt = photo.getContext('2d').getImageData(x0, y0, 40, 40).data; } catch (e) { return 0; }
