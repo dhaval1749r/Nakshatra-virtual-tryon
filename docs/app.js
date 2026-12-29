@@ -472,6 +472,7 @@ function meshAlbedo(p) {                                                        
     for (x = 0; x < pw; x++) { top[x] = -1; bot[x] = -1; for (y = 0; y < ph; y++) if (d[(y * pw + x) * 4 + 3] > 128) { if (top[x] < 0) top[x] = y; bot[x] = y; } }
     for (i = 0; i < d.length; i += 16) if (d[i + 3] > 200) { sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; n++; }
     var m = n ? sum / n : 0; if (m < 20) return; var tgt = Math.min(m, (0.299 * sk.r + 0.587 * sk.g + 0.114 * sk.b) * (0.80 + 0.04 * (1 - Math.min(1, amt))));   // silver sits a little below the skin's brightness, its highlights above
+    var skl0 = Math.max(1, 0.299 * sk.r + 0.587 * sk.g + 0.114 * sk.b), skR = sk.r / skl0, skG = sk.g / skl0, skB = sk.b / skl0;
     var bump = function (v, c, w) { var t = (v - c) / w; return Math.exp(-t * t); };
     var minX = pw, maxX = 0; for (x = 0; x < pw; x++) if (top[x] >= 0) { if (x < minX) minX = x; if (x > maxX) maxX = x; }
     var spanX = Math.max(1, maxX - minX);
@@ -483,6 +484,10 @@ function meshAlbedo(p) {                                                        
       var t = Math.max(0.34, r2 * env) * tgt / m, sc = t * m / Math.max(1, L), R = d[i] * sc, G = d[i + 1] * sc, B = d[i + 2] * sc;
       if (t > 1.12) { var wm = Math.min(1, (t - 1.12) / 0.8) * 0.22 * amt; R += (255 - R) * wm; G += (255 - G) * wm; B += (255 - B) * wm; }
       if (v > 0.78) { var bw = Math.min(1, (v - 0.78) / 0.22) * 0.16 * amt; R += (sk.r - R) * bw; G += (sk.g - G) * bw; B += (sk.b - B) * bw; }
+      var Ln = 0.299 * R + 0.587 * G + 0.114 * B, tk = (0.11 + 0.14 * v) * Math.min(1, amt);                       // the metal takes on the colour of the light and the surroundings of THIS photo, so a white ring doesn't float above a warm photo like a sticker
+      R += (Ln * skR - R) * tk; G += (Ln * skG - G) * tk; B += (Ln * skB - B) * tk;
+      var ee = Math.max(1, Math.round(mm * 0.22)), ei = (y * pw + x) * 4;                                         // a thin darker edge where the metal meets the skin: no bright cut-out halo
+      if (x > ee && x < pw - ee && y > ee && y < ph - ee && (d[ei - ee * 4 + 3] < 110 || d[ei + ee * 4 + 3] < 110 || d[ei - ee * pw * 4 + 3] < 110 || d[ei + ee * pw * 4 + 3] < 110)) { R *= 0.8; G *= 0.78; B *= 0.76; }
       d[i] = R > 255 ? 255 : R < 0 ? 0 : R; d[i + 1] = G > 255 ? 255 : G < 0 ? 0 : G; d[i + 2] = B > 255 ? 255 : B < 0 ? 0 : B;
     }
     for (x = minX; x <= maxX; x++) {                                                                              // the thin specular streak: hard, bright, broken up along the band, gone where the band turns away
