@@ -395,12 +395,12 @@ function meshAlbedo(p) {                                                        
     ctx.save(); ctx.beginPath(); ctx.rect(-chh * 1.0, -ph * 3, chh * 2.0, ph * 6); ctx.clip();               // shadows only fall on the finger, never on the background beside it
     var sh = document.createElement('canvas'); sh.width = wc.width; sh.height = wc.height; var sx = sh.getContext('2d');
     sx.drawImage(wc, 0, 0); sx.globalCompositeOperation = 'source-in';                                         // the ring's outline, filled with a dark shade of THIS skin
-    sx.fillStyle = 'rgb(' + Math.round(sk.r * 0.58) + ',' + Math.round(sk.g * 0.46) + ',' + Math.round(sk.b * 0.4) + ')'; sx.fillRect(0, 0, sh.width, sh.height);
+    sx.fillStyle = 'rgb(' + Math.round(sk.r * 0.6) + ',' + Math.round(sk.g * 0.52) + ',' + Math.round(sk.b * 0.48) + ')'; sx.fillRect(0, 0, sh.width, sh.height);
     ctx.globalCompositeOperation = 'multiply';
-    ctx.filter = 'blur(' + (2.4 * mm).toFixed(1) + 'px)'; ctx.globalAlpha = 0.58; ctx.drawImage(sh, -pw / 2, -ph / 2 - pad + 1.0 * mm);     // wide soft shade where the ring presses on the finger
-    ctx.filter = 'blur(' + (5.5 * mm).toFixed(1) + 'px)'; ctx.globalAlpha = 0.2; ctx.drawImage(sh, -pw / 2, -ph / 2 - pad + 1.6 * mm);        // skin occlusion: the finger is a little darker all round the ring
-    ctx.filter = 'blur(' + (1.5 * mm).toFixed(1) + 'px)'; ctx.globalAlpha = 0.5; ctx.drawImage(sh, -pw / 2, -ph / 2 - pad + 1.5 * mm);       // crescent of shade on the skin just below the band, as the ring stands proud of the finger
-    ctx.filter = 'blur(' + (0.5 * mm).toFixed(1) + 'px)'; ctx.globalAlpha = 0.85; ctx.drawImage(sh, -pw / 2, -ph / 2 - pad + 0.8 * mm);       // tight, dark contact line right under the lower lip
+    ctx.filter = 'blur(' + (2.4 * mm).toFixed(1) + 'px)'; ctx.globalAlpha = 0.3; ctx.drawImage(sh, -pw / 2, -ph / 2 - pad + 1.0 * mm);     // wide soft shade where the ring presses on the finger
+    ctx.filter = 'blur(' + (5.5 * mm).toFixed(1) + 'px)'; ctx.globalAlpha = 0.1; ctx.drawImage(sh, -pw / 2, -ph / 2 - pad + 1.6 * mm);        // skin occlusion: the finger is a little darker all round the ring
+    ctx.filter = 'blur(' + (1.5 * mm).toFixed(1) + 'px)'; ctx.globalAlpha = 0.24; ctx.drawImage(sh, -pw / 2, -ph / 2 - pad + 1.5 * mm);       // crescent of shade on the skin just below the band, as the ring stands proud of the finger
+    ctx.filter = 'blur(' + (0.5 * mm).toFixed(1) + 'px)'; ctx.globalAlpha = 0.55; ctx.drawImage(sh, -pw / 2, -ph / 2 - pad + 0.8 * mm);       // tight, dark contact line right under the lower lip
     ctx.filter = 'blur(' + (0.5 * mm).toFixed(1) + 'px)'; ctx.globalAlpha = 0.22; ctx.drawImage(sh, -pw / 2, -ph / 2 - pad - 0.35 * mm);    // a little shade above the ring too, where the skin bulges against it
     // the ring presses into the finger: a soft crease in the skin right under the band (and a fainter one above), running all the way across the finger
     var pinch = function (yE, yC, a, lw, bl) {
@@ -409,7 +409,7 @@ function meshAlbedo(p) {                                                        
       ctx.beginPath(); ctx.moveTo(-chh, yE); ctx.quadraticCurveTo(0, 2 * yC - yE, chh, yE); ctx.stroke();
     };
     var ue = Math.min(1, chh / (pwi / 2)), yEnd = useMesh ? wmm * sel.fh * mm * 0.5 + 0.3 * mm : sel.botCurve ? drop * (1 - Math.cos(ue * T)) / cT + ph * 0.5 * (1 - (sel.warpK != null ? sel.warpK : 0.36) * Math.pow(ue, 1.5)) - sel.botCurve * ph * ue * ue + 0.55 * mm : drop + ph * 0.37 + 0.55 * mm;   // the crease under the band follows the (now curved) lower edge
-    if (useMesh) { var rh = wmm * sel.fh * mm * 0.5; pinch(yEnd, rh + 0.55 * mm, 0.6, 0.6, 0.5); pinch(-rh - 0.3 * mm, -rh - 0.5 * mm, 0.16, 0.5, 0.5); }
+    if (useMesh) { var rh = wmm * sel.fh * mm * 0.5; pinch(yEnd, rh + 0.55 * mm, 0.22, 0.45, 0.6); pinch(-rh - 0.3 * mm, -rh - 0.5 * mm, 0.08, 0.4, 0.6); }
     else { pinch(yEnd, ph * 0.5 + 0.55 * mm, 0.6, 0.6, 0.5);
     pinch(drop - ph * 0.37 - 0.4 * mm, -ph * 0.5 - 0.4 * mm, 0.16, 0.5, 0.5); }
     ctx.filter = 'none'; ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
@@ -462,6 +462,12 @@ function meshAlbedo(p) {                                                        
      it mirrors a bright sky on top, a dark horizon band in the middle and warm ground/skin underneath, with a thin hard highlight where the light grazes it. */
   function finishMetal(wx, pw, ph, sk, amt, mm) {
     if (!(amt > 0)) return;
+    try {                                                                                                         // crisp metal edges: a soft, blurry ring is what reads as plastic
+      var uc = document.createElement('canvas'); uc.width = pw; uc.height = ph; var ux2 = uc.getContext('2d'); ux2.filter = 'blur(' + Math.max(0.8, mm * 0.22).toFixed(2) + 'px)'; ux2.drawImage(wx.canvas, 0, 0); ux2.filter = 'none';
+      var u1 = wx.getImageData(0, 0, pw, ph), u2 = ux2.getImageData(0, 0, pw, ph), a1 = u1.data, a2 = u2.data, uk = 0.5 * Math.min(1, amt), q2, c2;
+      for (q2 = 0; q2 < a1.length; q2 += 4) if (a1[q2 + 3] > 40) for (c2 = 0; c2 < 3; c2++) { var uv = a1[q2 + c2] + uk * (a1[q2 + c2] - a2[q2 + c2]); a1[q2 + c2] = uv < 0 ? 0 : uv > 255 ? 255 : uv; }
+      wx.putImageData(u1, 0, 0);
+    } catch (eu) { /* keep as is */ }
     var id = wx.getImageData(0, 0, pw, ph), d = id.data, x, y, i, n = 0, sum = 0, top = new Int16Array(pw), bot = new Int16Array(pw);
     for (x = 0; x < pw; x++) { top[x] = -1; bot[x] = -1; for (y = 0; y < ph; y++) if (d[(y * pw + x) * 4 + 3] > 128) { if (top[x] < 0) top[x] = y; bot[x] = y; } }
     for (i = 0; i < d.length; i += 16) if (d[i + 3] > 200) { sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; n++; }
@@ -472,9 +478,9 @@ function meshAlbedo(p) {                                                        
     for (y = 0; y < ph; y++) for (x = 0; x < pw; x++) {
       i = (y * pw + x) * 4; var a = d[i + 3]; if (a < 8 || top[x] < 0) continue;
       var L = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2], r = Math.max(0.05, L / m), hgt = Math.max(2, bot[x] - top[x]), v = Math.min(1, Math.max(0, (y - top[x]) / hgt));
-      var r2 = r < 1 ? 1 - (1 - r) * (1 + 0.5 * amt) : 1 + (r - 1) * (1 + 0.45 * amt);
-      var env = 1 + amt * (0.30 * bump(v, 0.1, 0.11) - 0.30 * bump(v, 0.55, 0.2) - 0.10 * bump(v, 0.97, 0.06) + 0.07 * bump(v, 0.86, 0.08));
-      var t = Math.max(0.12, r2 * env) * tgt / m, sc = t * m / Math.max(1, L), R = d[i] * sc, G = d[i + 1] * sc, B = d[i + 2] * sc;
+      var r2 = r < 1 ? 1 - (1 - r) * (1 + 0.45 * amt) : 1 + (r - 1) * (1 + 0.6 * amt);
+      var env = 1 + amt * (0.40 * bump(v, 0.1, 0.1) - 0.46 * bump(v, 0.55, 0.19) - 0.12 * bump(v, 0.97, 0.06) + 0.12 * bump(v, 0.84, 0.07));
+      var t = Math.max(0.34, r2 * env) * tgt / m, sc = t * m / Math.max(1, L), R = d[i] * sc, G = d[i + 1] * sc, B = d[i + 2] * sc;
       if (t > 1.12) { var wm = Math.min(1, (t - 1.12) / 0.8) * 0.22 * amt; R += (255 - R) * wm; G += (255 - G) * wm; B += (255 - B) * wm; }
       if (v > 0.78) { var bw = Math.min(1, (v - 0.78) / 0.22) * 0.16 * amt; R += (sk.r - R) * bw; G += (sk.g - G) * bw; B += (sk.b - B) * bw; }
       d[i] = R > 255 ? 255 : R < 0 ? 0 : R; d[i + 1] = G > 255 ? 255 : G < 0 ? 0 : G; d[i + 2] = B > 255 ? 255 : B < 0 ? 0 : B;
