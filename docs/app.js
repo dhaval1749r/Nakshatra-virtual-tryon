@@ -477,7 +477,7 @@ function meshAlbedo(p) {                                                        
     for (x = 0; x < pw; x++) { top[x] = -1; bot[x] = -1; for (y = 0; y < ph; y++) if (d[(y * pw + x) * 4 + 3] > 128) { if (top[x] < 0) top[x] = y; bot[x] = y; } }
     if (CFG.relief) reliefLight(d, pw, ph, mm, amt);                                                                                // displacement -> normals -> relit metal, plus cavity occlusion between the stones
     for (i = 0; i < d.length; i += 16) if (d[i + 3] > 200) { sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; n++; }
-    var m = n ? sum / n : 0; if (m < 20) return; var tgt = Math.min(m, (0.299 * sk.r + 0.587 * sk.g + 0.114 * sk.b) * (0.80 + 0.04 * (1 - Math.min(1, amt))));   // silver sits a little below the skin's brightness, its highlights above
+    var m = n ? sum / n : 0; if (m < 20) return; var tgt = Math.min(m, (0.299 * sk.r + 0.587 * sk.g + 0.114 * sk.b) * ((CFG.toneK || 0.80) + 0.04 * (1 - Math.min(1, amt))));   // silver sits a little below the skin's brightness, its highlights above
     var skl0 = Math.max(1, 0.299 * sk.r + 0.587 * sk.g + 0.114 * sk.b), skR = sk.r / skl0, skG = sk.g / skl0, skB = sk.b / skl0;
     var bump = function (v, c, w) { var t = (v - c) / w; return Math.exp(-t * t); };
     var minX = pw, maxX = 0; for (x = 0; x < pw; x++) if (top[x] >= 0) { if (x < minX) minX = x; if (x > maxX) maxX = x; }

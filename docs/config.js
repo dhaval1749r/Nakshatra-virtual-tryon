@@ -18,6 +18,7 @@ window.NAKSHATRA_TRYON = {
   dailyLimit: 12,           // photoreal AI tries per customer (per browser) per day
   puterModels: ["openai/gpt-image-2.5-flare", "google/gemini-3.1-flash-lite-image"],   // cheapest first: ~$0.006 per image, then ~$0.034. The first one that works is used.
   puterModel: "google/gemini-3.1-flash-lite-image",
+  finish: 0.6, detailKeep: 0.75, seamFloor: 0.7, seamKeep: 0.55, sparkKeep: 1.0, smoothMm: 0.25, toneK: 0.92,   // on-device metal look: bright silver, stones keep their detail
   useAI: false   // (the customer ticks "Photoreal AI" to use it)  // true = try the free AI service first (real fitting, shadow and light), and fall back to the on-device placement if it is busy or not reachable. false = on-device placement only.
 };
 
