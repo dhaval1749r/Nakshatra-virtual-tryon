@@ -1026,8 +1026,15 @@ function meshAlbedo(p) {                                                        
         var client = hfClients[sp] || (hfClients[sp] = await mod.Client.connect(sp, CFG.hfToken ? { hf_token: CFG.hfToken } : {}));
         var api = null; try { var va = await client.view_api(); var names = Object.keys((va && va.named_endpoints) || {}); api = names.indexOf('/infer') >= 0 ? '/infer' : names[0]; } catch (ev) { api = '/infer'; }
         var res;
-        if (/klein/i.test(sp)) res = await client.predict(api, { prompt: prompt, images_b64_json: JSON.stringify([b64]), seed: 42, randomize_seed: true, width: w, height: h, steps: 4, guidance_scale: 1 });
-        else res = await client.predict(api, { input_image: blob, prompt: prompt, seed: 0, randomize_seed: true, guidance_scale: 2.5, steps: 24 });
+        if (/klein/i.test(sp)) {
+          var imgs = [b64], pr = prompt;
+          try {                                       // second picture = the real piece (front/side views), so the AI keeps its exact design instead of inventing one
+            var rb = cat === 'ring' && cuts[sel.id] ? await jewelleryBlob() : await catalogBlob(selId), rim = await new Promise(function (ok, no) { var im2 = new Image(); im2.onload = function () { ok(im2); }; im2.onerror = no; im2.src = URL.createObjectURL(rb); });
+            var rc = document.createElement('canvas'); rc.width = rc.height = 512; rc.getContext('2d').drawImage(rim, 0, 0, 512, 512); imgs.push(rc.toDataURL('image/jpeg', 0.9).split(',')[1]);
+            pr = 'Image 1 is a photo of a hand. Image 2 is the exact ' + (cat === 'ring' ? 'ring' : 'jewellery piece') + ' to wear. Make image 1 a photorealistic photo where the exact ' + (cat === 'ring' ? 'ring' : 'piece') + ' from image 2 is really worn, in the same place, size and angle as the rough ring already shown in image 1. Copy the design from image 2 exactly: same shape, same stone layout, same gold trim and metal colours. Real polished white metal with sharp natural reflections, individually sparkling faceted diamonds, the band wrapping round the finger with correct perspective and disappearing behind its sides, soft contact shadow and ambient occlusion on the skin. Keep the hand, skin, fingers, background, lighting and framing of image 1 unchanged. No text.';
+          } catch (er) { /* no reference picture: the single-image prompt is used */ }
+          res = await client.predict(api, { prompt: pr, images_b64_json: JSON.stringify(imgs), seed: 42, randomize_seed: true, width: w, height: h, steps: 4, guidance_scale: 1 });
+        } else res = await client.predict(api, { input_image: blob, prompt: prompt, seed: 0, randomize_seed: true, guidance_scale: 2.5, steps: 24 });
         var url = hfResultUrl(res && res.data && res.data[0]);
         if (url) return url;
         lastErr = new Error('HF ' + sp + ' returned no image');
