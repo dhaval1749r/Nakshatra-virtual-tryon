@@ -480,7 +480,8 @@ function meshAlbedo(p) {                                                        
     for (y = 0; y < ph; y++) for (x = 0; x < pw; x++) {
       i = (y * pw + x) * 4; var a = d[i + 3]; if (a < 8 || top[x] < 0) continue;
       var L = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2], r = Math.max(0.05, L / m), hgt = Math.max(2, bot[x] - top[x]), v = Math.min(1, Math.max(0, (y - top[x]) / hgt));
-      var r2 = r < 1 ? 1 - (1 - r) * (1 + 0.45 * amt) : 1 + (r - 1) * (1 + 0.6 * amt);
+      if (r < (CFG.seamFloor || 0.84)) { var sfl = CFG.seamFloor || 0.84; r = sfl - (sfl - r) * (CFG.seamKeep != null ? CFG.seamKeep : 0.16); }   // the dark seams between pave stones become shaded metal, not black holes: black specks are what made the ring look dirty and fake
+      var r2 = r < 1 ? 1 - (1 - r) * (1 + 0.2 * amt) : 1 + (r - 1) * (1 + 0.6 * amt);
       var env = 1 + amt * (0.40 * bump(v, 0.1, 0.1) - 0.46 * bump(v, 0.55, 0.19) - 0.12 * bump(v, 0.97, 0.06) + 0.12 * bump(v, 0.84, 0.07));
       var t = Math.max(0.34, r2 * env) * tgt / m, sc = t * m / Math.max(1, L), R = d[i] * sc, G = d[i + 1] * sc, B = d[i + 2] * sc;
       if (t > 1.12) { var wm = Math.min(1, (t - 1.12) / 0.8) * 0.22 * amt; R += (255 - R) * wm; G += (255 - G) * wm; B += (255 - B) * wm; }
