@@ -469,6 +469,11 @@ function meshAlbedo(p) {                                                        
       wx.putImageData(u1, 0, 0);
     } catch (eu) { /* keep as is */ }
     var id = wx.getImageData(0, 0, pw, ph), d = id.data, x, y, i, n = 0, sum = 0, top = new Int16Array(pw), bot = new Int16Array(pw);
+    var bd = null;
+    try {                                                                                                         // low-frequency tone of the stone field: at this size the catalogue's stone texture is black-and-white noise; its average is bright silver with a little shimmer
+      var bc = document.createElement('canvas'); bc.width = pw; bc.height = ph; var bx = bc.getContext('2d'); bx.filter = 'blur(' + Math.max(1.4, mm * (CFG.smoothMm != null ? CFG.smoothMm : 0.42)).toFixed(2) + 'px)'; bx.drawImage(wx.canvas, 0, 0); bx.filter = 'none';
+      bd = bx.getImageData(0, 0, pw, ph).data;
+    } catch (eb) { bd = null; }
     for (x = 0; x < pw; x++) { top[x] = -1; bot[x] = -1; for (y = 0; y < ph; y++) if (d[(y * pw + x) * 4 + 3] > 128) { if (top[x] < 0) top[x] = y; bot[x] = y; } }
     if (CFG.relief) reliefLight(d, pw, ph, mm, amt);                                                                                // displacement -> normals -> relit metal, plus cavity occlusion between the stones
     for (i = 0; i < d.length; i += 16) if (d[i + 3] > 200) { sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; n++; }
@@ -479,7 +484,9 @@ function meshAlbedo(p) {                                                        
     var spanX = Math.max(1, maxX - minX);
     for (y = 0; y < ph; y++) for (x = 0; x < pw; x++) {
       i = (y * pw + x) * 4; var a = d[i + 3]; if (a < 8 || top[x] < 0) continue;
-      var L = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2], r = Math.max(0.05, L / m), hgt = Math.max(2, bot[x] - top[x]), v = Math.min(1, Math.max(0, (y - top[x]) / hgt));
+      var L = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2], Le = L;
+      if (bd && bd[i + 3] > 235) { var Lb = 0.299 * bd[i] + 0.587 * bd[i + 1] + 0.114 * bd[i + 2]; var dl = L - Lb; Le = Lb + (dl > 0 ? dl * (CFG.sparkKeep != null ? CFG.sparkKeep : 1.1) : dl * (CFG.detailKeep != null ? CFG.detailKeep : 0.12)); }   // keep only a little of the noisy detail
+      var r = Math.max(0.05, Le / m), hgt = Math.max(2, bot[x] - top[x]), v = Math.min(1, Math.max(0, (y - top[x]) / hgt));
       if (r < (CFG.seamFloor || 0.84)) { var sfl = CFG.seamFloor || 0.84; r = sfl - (sfl - r) * (CFG.seamKeep != null ? CFG.seamKeep : 0.16); }   // the dark seams between pave stones become shaded metal, not black holes: black specks are what made the ring look dirty and fake
       var r2 = r < 1 ? 1 - (1 - r) * (1 + 0.2 * amt) : 1 + (r - 1) * (1 + 0.6 * amt);
       var env = 1 + amt * (0.40 * bump(v, 0.1, 0.1) - 0.46 * bump(v, 0.55, 0.19) - 0.12 * bump(v, 0.97, 0.06) + 0.12 * bump(v, 0.84, 0.07));
