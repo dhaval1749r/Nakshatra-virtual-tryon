@@ -470,6 +470,7 @@ function meshAlbedo(p) {                                                        
     } catch (eu) { /* keep as is */ }
     var id = wx.getImageData(0, 0, pw, ph), d = id.data, x, y, i, n = 0, sum = 0, top = new Int16Array(pw), bot = new Int16Array(pw);
     for (x = 0; x < pw; x++) { top[x] = -1; bot[x] = -1; for (y = 0; y < ph; y++) if (d[(y * pw + x) * 4 + 3] > 128) { if (top[x] < 0) top[x] = y; bot[x] = y; } }
+    if (CFG.relief) reliefLight(d, pw, ph, mm, amt);                                                                                // displacement -> normals -> relit metal, plus cavity occlusion between the stones
     for (i = 0; i < d.length; i += 16) if (d[i + 3] > 200) { sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; n++; }
     var m = n ? sum / n : 0; if (m < 20) return; var tgt = Math.min(m, (0.299 * sk.r + 0.587 * sk.g + 0.114 * sk.b) * (0.80 + 0.04 * (1 - Math.min(1, amt))));   // silver sits a little below the skin's brightness, its highlights above
     var skl0 = Math.max(1, 0.299 * sk.r + 0.587 * sk.g + 0.114 * sk.b), skR = sk.r / skl0, skG = sk.g / skl0, skB = sk.b / skl0;
@@ -526,6 +527,35 @@ function meshAlbedo(p) {                                                        
     }
     wx.restore();
     try { cv.dataset.fin = Math.round(m) + '>' + Math.round(tgt) + ' g' + used.length; } catch (e) { }
+  }
+  /* Displacement + ambient occlusion on the ring layer. The picture's own brightness is read as a height map (dark gaps are low, bright facets are high),
+     turned into surface normals and relit with a key light from the upper left, so stones and engraving have real relief and the metal gets a true specular
+     glint; cavities between stones (darker than their surroundings) get ambient occlusion. Only pixels that belong to the ring are changed. */
+  function reliefLight(d, pw, ph, mm, amt) {
+    var N = pw * ph, Lm = new Float32Array(N), i, x, y;
+    for (i = 0; i < N; i++) Lm[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+    var box = function (src, rad) {                                                                                  // fast box blur with running sums, two passes
+      var tmp = new Float32Array(N), out = new Float32Array(N), acc, k, w = rad * 2 + 1;
+      for (y = 0; y < ph; y++) { acc = 0; for (k = -rad; k <= rad; k++) acc += src[y * pw + Math.min(pw - 1, Math.max(0, k))]; for (x = 0; x < pw; x++) { tmp[y * pw + x] = acc / w; acc += src[y * pw + Math.min(pw - 1, x + rad + 1)] - src[y * pw + Math.max(0, x - rad)]; } }
+      for (x = 0; x < pw; x++) { acc = 0; for (k = -rad; k <= rad; k++) acc += tmp[Math.min(ph - 1, Math.max(0, k)) * pw + x]; for (y = 0; y < ph; y++) { out[y * pw + x] = acc / w; acc += tmp[Math.min(ph - 1, y + rad + 1) * pw + x] - tmp[Math.max(0, y - rad) * pw + x]; } }
+      return out;
+    };
+    var r1 = Math.max(1, Math.round(mm * 0.16)), r2 = Math.max(2, Math.round(mm * 0.7)), h1 = box(Lm, r1), h2 = box(Lm, r2), H = new Float32Array(N);
+    for (i = 0; i < N; i++) H[i] = 0.3 * h1[i] + 0.7 * h2[i];
+    var sum = 0, n = 0; for (i = 0; i < N; i += 7) if (d[i * 4 + 3] > 200) { sum += Lm[i]; n++; } var m = n ? sum / n : 0; if (m < 20) return;
+    var lx = -0.42, ly = -0.58, lz = 0.70, ln = Math.sqrt(lx * lx + ly * ly + lz * lz); lx /= ln; ly /= ln; lz /= ln;
+    var hx = lx, hy = ly, hz = lz + 1, hn = Math.sqrt(hx * hx + hy * hy + hz * hz); hx /= hn; hy /= hn; hz /= hn;
+    var kk = 0.8 * amt / Math.max(20, m) * Math.max(2, mm * 0.5);
+    for (y = 1; y < ph - 1; y++) for (x = 1; x < pw - 1; x++) {
+      i = y * pw + x; var q = i * 4; if (d[q + 3] < 20) continue;
+      var gx = (H[i + 1] - H[i - 1]) * kk, gy = (H[i + pw] - H[i - pw]) * kk, nn = Math.sqrt(gx * gx + gy * gy + 1), nx = -gx / nn, ny = -gy / nn, nz = 1 / nn;
+      var dif = Math.max(0, nx * lx + ny * ly + nz * lz) / lz, sp = Math.pow(Math.max(0, nx * hx + ny * hy + nz * hz), 48);
+      var f = 1 + (dif - 1) * 0.5 * Math.min(1, amt);
+      var ao = Math.max(0, Math.min(1, (h2[i] - h1[i]) / (0.3 * m)));                                                // cavity: darker than around it
+      f *= 1 - 0.16 * amt * ao;
+      var R = d[q] * f + sp * 55 * amt, G = d[q + 1] * f + sp * 55 * amt, B = d[q + 2] * f + sp * 55 * amt;
+      d[q] = R > 255 ? 255 : R < 0 ? 0 : R; d[q + 1] = G > 255 ? 255 : G < 0 ? 0 : G; d[q + 2] = B > 255 ? 255 : B < 0 ? 0 : B;
+    }
   }
   function photoGrain(x, y, mm) {   // standard deviation of the photo's fine noise on a patch of skin next to the ring
     var d = Math.round(mm * 11), x0 = Math.max(1, Math.min(W - 42, Math.round(x - 20))), y0 = Math.max(1, Math.min(H - 42, Math.round(y + d))), dt;
@@ -971,7 +1001,46 @@ function meshAlbedo(p) {                                                        
     }
     throw lastErr || new Error('Pollinations returned no image');
   }
+
+  /* Hugging Face free Spaces (FLUX.2 Klein / FLUX.1 Kontext edit): the on-device result is sent to the Space through the Gradio client. Customers use the shared free GPU quota; on any failure the next Space is tried, then the on-device result stays. */
+  function hfResultUrl(o) {
+    if (!o) return null;
+    if (Array.isArray(o)) return hfResultUrl(o[0]);
+    if (typeof o === 'string') { if (/^(https?:|data:|blob:)/.test(o)) return o; if (/^\[/.test(o)) { try { return hfResultUrl(JSON.parse(o)); } catch (e) {} } return 'data:image/png;base64,' + o.replace(/^"|"$/g, ''); }
+    if (o.url) return o.url; if (o.path && o.path.indexOf('http') === 0) return o.path; if (o.image) return hfResultUrl(o.image);
+    return null;
+  }
+  var hfClients = {};
+  async function hfPolish(cat) {
+    var sc = Math.min(1, 768 / Math.max(cv.width, cv.height)), w = Math.max(256, Math.round(cv.width * sc / 16) * 16), h = Math.max(256, Math.round(cv.height * sc / 16) * 16);
+    var c = document.createElement('canvas'); c.width = w; c.height = h;
+    var wasWm = wmOn; wmOn = false; draw(); c.getContext('2d').drawImage(cv, 0, 0, w, h); wmOn = wasWm;
+    var blob = await new Promise(function (r) { c.toBlob(r, 'image/jpeg', 0.92); });
+    var b64 = c.toDataURL('image/jpeg', 0.92).split(',')[1], prompt = puterPromptFor(cat);
+    var spaces = CFG.hfSpaces && CFG.hfSpaces.length ? CFG.hfSpaces : ['prithivMLmods/Flux.2-Klein-Edit-Ultra-Fast', 'mcp-tools/FLUX.1-Kontext-Dev'], lastErr = null;
+    var mod = await Promise.race([import(GRADIO), new Promise(function (_, rej) { setTimeout(function () { rej(new Error('Gradio client not reachable')); }, 30000); })]);
+    for (var i = 0; i < spaces.length; i++) {
+      var sp = spaces[i];
+      try {
+        var client = hfClients[sp] || (hfClients[sp] = await mod.Client.connect(sp, CFG.hfToken ? { hf_token: CFG.hfToken } : {}));
+        var api = null; try { var va = await client.view_api(); var names = Object.keys((va && va.named_endpoints) || {}); api = names.indexOf('/infer') >= 0 ? '/infer' : names[0]; } catch (ev) { api = '/infer'; }
+        var res;
+        if (/klein/i.test(sp)) res = await client.predict(api, { prompt: prompt, images_b64_json: JSON.stringify([b64]), seed: 42, randomize_seed: true, width: w, height: h, steps: 4, guidance_scale: 1 });
+        else res = await client.predict(api, { input_image: blob, prompt: prompt, seed: 0, randomize_seed: true, guidance_scale: 2.5, steps: 24 });
+        var url = hfResultUrl(res && res.data && res.data[0]);
+        if (url) return url;
+        lastErr = new Error('HF ' + sp + ' returned no image');
+      } catch (e) {
+        lastErr = e; delete hfClients[sp];
+        var tx = ''; try { tx = String((e && (e.message || e.detail)) || '') + ' ' + JSON.stringify(e); } catch (e2) { tx = String(e); }
+        if (/quota|exceeded your|too many requests|429/i.test(tx)) { window.__njAiErr = 'HF quota: ' + tx.slice(0, 160); throw e; }
+        window.__njAiErr = sp + ': ' + tx.slice(0, 200);
+      }
+    }
+    throw lastErr || new Error('HF returned no image');
+  }
   async function puterPolish(cat) {         // draws the on-device result, sends it to Puter, returns the polished picture
+    if (CFG.provider === 'hf') return hfPolish(cat);
     if (CFG.provider === 'pollinations') return pollinationsPolish(cat);
     var P = await loadPuter();
     var sc = Math.min(1, 1280 / Math.max(cv.width, cv.height)), c = document.createElement('canvas'); c.width = Math.round(cv.width * sc); c.height = Math.round(cv.height * sc);
@@ -993,12 +1062,12 @@ function meshAlbedo(p) {                                                        
     throw lastErr || new Error('Puter returned no image');
   }
   async function puterSignIn() {         // must run straight from the button tap, or the browser blocks the sign-in window
-    if (CFG.provider === 'pollinations') return true;          // no account needed
+    if (CFG.provider === 'pollinations' || CFG.provider === 'hf') return true;          // no account needed
     var P = await loadPuter();
     if (P.auth && P.auth.isSignedIn && P.auth.isSignedIn()) return true;
     await P.auth.signIn(); return true;
   }
-  if (CFG.puter && CFG.provider !== 'pollinations') loadPuter().catch(function () { /* the on-device result is used instead */ });   // load early so the sign-in window opens straight from the Generate tap
+  if (CFG.puter && CFG.provider !== 'pollinations' && CFG.provider !== 'hf') loadPuter().catch(function () { /* the on-device result is used instead */ });   // load early so the sign-in window opens straight from the Generate tap
   /* daily limit for the photoreal AI: counted in this browser, resets at midnight on the customer's phone */
   function aiDayKey() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
   function aiUsedToday() { try { var o = JSON.parse(localStorage.getItem('nj_ai_day') || '{}'); return o.d === aiDayKey() ? (o.n || 0) : 0; } catch (e) { return 0; } }
@@ -1120,7 +1189,7 @@ function meshAlbedo(p) {                                                        
       }
       if (puterDone) setStatus('Your photoreal AI try-on is ready. Please check the ring details against the real ring.');
       else if (limitHit) setStatus('You have used today\'s ' + aiLimit() + ' photoreal AI tries, so this is the quick preview made on your device. Please try the photoreal version again tomorrow.', false);
-      else setStatus(usePuter && found ? 'The photoreal AI could not be reached (free sign-in needed, or the free allowance is used up), so this is the quick preview made on your device. ' : (!useAI && found ? 'Your ring is placed on your finger.' : (useAI ? 'The AI service is busy or not reachable right now, so this is a quick preview made on your device. Try again later for the AI version. ' : (inClaude ? 'Quick preview. The full AI try-on runs on the live website. ' : 'This is a quick preview made on your device. ')) +
+      else setStatus(usePuter && found ? 'The photoreal AI could not be reached (free allowance used up or the service is busy), so this is the quick preview made on your device. ' + (window.__njAiErr ? '[' + String(window.__njAiErr).slice(0, 140) + '] ' : '') : (!useAI && found ? 'Your ring is placed on your finger.' : (useAI ? 'The AI service is busy or not reachable right now, so this is a quick preview made on your device. Try again later for the AI version. ' : (inClaude ? 'Quick preview. The full AI try-on runs on the live website. ' : 'This is a quick preview made on your device. ')) +
         (found ? '' : 'No hand was found, so tap the photo where the ring should go.')), !found && !puterDone);
     }
     setBusy(false); generating = false; $('#generate').disabled = false; $('#generate').textContent = '✦ Generate try-on'; $('#save').disabled = false; $('#shareWa').disabled = false;
