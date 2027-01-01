@@ -951,7 +951,28 @@ function meshAlbedo(p) {                                                        
     var how = cat === 'earrings' ? 'hanging naturally from the earlobes, following the ear and hair' : cat === 'bracelet' ? 'wrapping round the wrist, partly hidden behind it where it curves away' : 'lying on the collarbone and neck, hanging with a natural drape';
     return 'This photo is a person with a ' + what + ' already placed on them. Make that jewellery look like a real photographed piece that is actually worn: real polished metal and stones with natural reflections (not flat, not plastic), ' + how + ', with soft contact shadows, individually visible stones, and the photo\'s own light, colour temperature, grain and sharpness. Keep the piece exactly where it is, with the same design, shape, size, stone layout and metal colours. Do not make it bigger. Keep the person, skin, hair, clothes, background and framing identical, pixel for pixel. No text, no border. Return only the edited photo.';
   }
+  /* Pollinations (free, no sign-in): the on-device result is sent to its image-edit endpoint; the first model that answers is used. */
+  async function pollinationsPolish(cat) {
+    var sc = Math.min(1, 1024 / Math.max(cv.width, cv.height)), c = document.createElement('canvas'); c.width = Math.round(cv.width * sc); c.height = Math.round(cv.height * sc);
+    var wasWm = wmOn; wmOn = false; draw(); c.getContext('2d').drawImage(cv, 0, 0, c.width, c.height); wmOn = wasWm;
+    var blob = await new Promise(function (r) { c.toBlob(r, 'image/jpeg', 0.92); });
+    var models = CFG.pollModels && CFG.pollModels.length ? CFG.pollModels : ['klein', 'kontext', 'gptimage'], lastErr = null, url = CFG.pollUrl || 'https://gen.pollinations.ai/v1/images/edits';
+    for (var mi = 0; mi < models.length; mi++) {
+      try {
+        var fd = new FormData(); fd.append('image', blob, 'photo.jpg'); fd.append('prompt', puterPromptFor(cat)); fd.append('model', models[mi]);
+        var h = {}; if (CFG.pollKey) h.Authorization = 'Bearer ' + CFG.pollKey;
+        var r = await fetch(url, { method: 'POST', body: fd, headers: h }), ct = r.headers.get('content-type') || '';
+        if (r.ok && /image\//.test(ct)) return URL.createObjectURL(await r.blob());
+        var tx = await r.text();
+        if (r.ok) { try { var j = JSON.parse(tx), d0 = j.data && j.data[0]; if (d0 && d0.b64_json) return 'data:image/png;base64,' + d0.b64_json; if (d0 && d0.url) return d0.url; } catch (e1) { /* not json */ } }
+        lastErr = new Error('Pollinations ' + r.status + ' ' + tx.slice(0, 120));
+        if (r.status === 401 || r.status === 402 || r.status === 429) throw lastErr;   // no allowance / rate limit: the other models would fail too
+      } catch (e) { lastErr = e; if (/Pollinations (401|402|429)/.test(String(e && e.message))) throw e; }
+    }
+    throw lastErr || new Error('Pollinations returned no image');
+  }
   async function puterPolish(cat) {         // draws the on-device result, sends it to Puter, returns the polished picture
+    if (CFG.provider === 'pollinations') return pollinationsPolish(cat);
     var P = await loadPuter();
     var sc = Math.min(1, 1280 / Math.max(cv.width, cv.height)), c = document.createElement('canvas'); c.width = Math.round(cv.width * sc); c.height = Math.round(cv.height * sc);
     var wasWm = wmOn; wmOn = false; draw();          // send the photo without our watermark, or the AI copies it
@@ -972,11 +993,12 @@ function meshAlbedo(p) {                                                        
     throw lastErr || new Error('Puter returned no image');
   }
   async function puterSignIn() {         // must run straight from the button tap, or the browser blocks the sign-in window
+    if (CFG.provider === 'pollinations') return true;          // no account needed
     var P = await loadPuter();
     if (P.auth && P.auth.isSignedIn && P.auth.isSignedIn()) return true;
     await P.auth.signIn(); return true;
   }
-  if (CFG.puter) loadPuter().catch(function () { /* the on-device result is used instead */ });   // load early so the sign-in window opens straight from the Generate tap
+  if (CFG.puter && CFG.provider !== 'pollinations') loadPuter().catch(function () { /* the on-device result is used instead */ });   // load early so the sign-in window opens straight from the Generate tap
   /* daily limit for the photoreal AI: counted in this browser, resets at midnight on the customer's phone */
   function aiDayKey() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
   function aiUsedToday() { try { var o = JSON.parse(localStorage.getItem('nj_ai_day') || '{}'); return o.d === aiDayKey() ? (o.n || 0) : 0; } catch (e) { return 0; } }
@@ -1033,7 +1055,7 @@ function meshAlbedo(p) {                                                        
     var aiDone = false;
     var usePuter = !!CFG.puter && !(API || SPACE || CFG.geminiKey), puterOk = false, limitHit = false;
     if (usePuter && aiUsedToday() >= aiLimit()) { limitHit = true; usePuter = false; }
-    if (usePuter) { try { setBusy(true, 'Signing in to Puter (free account)…'); puterOk = await puterSignIn(); } catch (e8) { puterOk = false; if (window.console) console.warn('Puter sign-in failed:', e8); } setBusy(true, 'Placing ' + name + ' on you…'); }
+    if (usePuter) { try { setBusy(true, 'Getting the photoreal AI ready…'); puterOk = await puterSignIn(); } catch (e8) { puterOk = false; if (window.console) console.warn('Puter sign-in failed:', e8); } setBusy(true, 'Placing ' + name + ' on you…'); }
     if (!!(API || SPACE || CFG.geminiKey) && (CFG.useAI === true || wantAI())) {
       try {
         setBusy(true, 'Creating your try-on with AI. This can take up to a minute. Please keep this page open.');
@@ -1067,7 +1089,7 @@ function meshAlbedo(p) {                                                        
     var usePuter = !!CFG.puter && wantAI() && !(API || SPACE || CFG.geminiKey), puterOk = false;
     var limitHit = usePuter && aiUsedToday() >= aiLimit();
     if (limitHit) usePuter = false;
-    if (usePuter) { try { setBusy(true, 'Signing in to Puter (free account)…'); puterOk = await puterSignIn(); } catch (e5) { puterOk = false; if (window.console) console.warn('Puter sign-in failed:', e5); } }
+    if (usePuter) { try { setBusy(true, 'Getting the photoreal AI ready…'); puterOk = await puterSignIn(); } catch (e5) { puterOk = false; if (window.console) console.warn('Puter sign-in failed:', e5); } }
     var useAI = !!(API || SPACE || CFG.geminiKey) && (CFG.useAI === true || wantAI()), done = false;   // AI image model only when config.js turns it on; the default keeps your photo exactly as it is
     try {
       if (useAI) {

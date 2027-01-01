@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Pollinations free-model test</title>
+<style>
+:root{--bg:#0e0b08;--card:#1a1510;--ink:#f3ead7;--mut:#a89a80;--gold:#d4af37;--bad:#ff8a7a;--ok:#8fd19e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif;padding:16px max(16px,env(safe-area-inset-left))}
+h1{font-size:20px;margin:0 0 4px;color:var(--gold)}h2{font-size:15px;margin:20px 0 8px;color:var(--gold)}
+.c{background:var(--card);border:1px solid #3a2f20;border-radius:12px;padding:12px;margin:10px 0}
+button{background:var(--gold);color:#1a1205;border:0;border-radius:10px;padding:11px 14px;font-weight:700;font-size:15px;margin:4px 6px 4px 0}
+button:disabled{opacity:.5}input[type=text],textarea{width:100%;background:#0e0b08;color:var(--ink);border:1px solid #4a3c26;border-radius:8px;padding:8px;font:inherit}
+textarea{min-height:90px}label{display:block;margin:6px 0;color:var(--mut)}.m{color:var(--mut);font-size:13px}
+img{max-width:100%;border-radius:8px}table{width:100%;border-collapse:collapse;font-size:13px}td,th{border-bottom:1px solid #3a2f20;padding:4px;text-align:left}
+.ok{color:var(--ok)}.bad{color:var(--bad)}pre{white-space:pre-wrap;word-break:break-word;font-size:12px;color:var(--mut)}
+</style></head><body>
+<h1>Pollinations free-model test</h1>
+<div class="m">Ye page sirf test ke liye hai. Tere browser se seedha Pollinations ko call jaata hai. Photo kahin store nahi hoti.</div>
+
+<h2>Step 1: kaun se models free hain aur edit karte hain</h2>
+<div class="c"><button id="ml">Models ki list dekho</button><div id="mlo" class="m"></div></div>
+
+<h2>Step 2: photo se edit test</h2>
+<div class="c">
+<label>Photo (on-device try-on ka result ya apni hand ki photo)<input type="file" id="f" accept="image/*"></label>
+<label>Instruction<textarea id="p">This photo is a hand with a ring already placed on the finger. Make that ring look like a real photographed ring that is actually worn: real polished silver metal with natural reflections (not flat, not plastic), a soft natural contact shadow on the skin, and sparkling diamonds. Keep the hand, the finger position, the ring design, size and the background exactly the same.</textarea></label>
+<label>Key (optional, khaali chhod sakte ho)<input type="text" id="k" placeholder="sk_... ya pk_..."></label>
+<div id="mods"></div>
+<button id="go">Test chalao</button> <span id="st" class="m"></span>
+</div>
+<div id="out"></div>
+<script>
+var $=function(i){return document.getElementById(i)};
+var MODELS=["klein","kontext","gptimage","gptimage-large","flux","zimage"];
+$("mods").innerHTML=MODELS.map(function(m,i){return '<label><input type="checkbox" class="mc" value="'+m+'"'+(i<4?' checked':'')+'> '+m+'</label>'}).join('');
+$("ml").onclick=function(){
+  $("mlo").textContent="Load ho raha hai...";
+  fetch("https://gen.pollinations.ai/image/models").then(function(r){return r.json().then(function(j){return {s:r.status,j:j}})}).then(function(o){
+    var a=Array.isArray(o.j)?o.j:(o.j.models||[]);
+    if(!a.length){$("mlo").innerHTML='<pre>'+JSON.stringify(o.j).slice(0,1500)+'</pre>';return}
+    $("mlo").innerHTML='<table><tr><th>model</th><th>paid?</th><th>image input?</th></tr>'+a.map(function(x){
+      var im=JSON.stringify(x.input_modalities||x.inputModalities||'');var paid=x.paid_only!=null?x.paid_only:x.paid;
+      return '<tr><td>'+(x.name||x.id)+'</td><td class="'+(paid?'bad':'ok')+'">'+(paid?'paid':'free')+'</td><td>'+(/image/.test(im)?'haan':'nahi')+'</td></tr>'}).join('')+'</table>';
+  }).catch(function(e){$("mlo").innerHTML='<span class="bad">Error: '+e+'</span>'});
+};
+function show(m,r,ms){var d=document.createElement("div");d.className="c";d.innerHTML='<b>'+m+'</b> <span class="m">'+r.tag+' · '+ms+' ms</span>';
+  if(r.url){var i=new Image();i.src=r.url;d.appendChild(i)}if(r.msg){var p=document.createElement("pre");p.textContent=r.msg;d.appendChild(p)}$("out").appendChild(d)}
+async function one(m,file,prompt,key){
+  var fd=new FormData();fd.append("image",file,file.name||"p.jpg");fd.append("prompt",prompt);fd.append("model",m);
+  var h={};if(key)h.Authorization="Bearer "+key;
+  var t=Date.now();
+  try{var r=await fetch("https://gen.pollinations.ai/v1/images/edits",{method:"POST",body:fd,headers:h});
+    var ct=r.headers.get("content-type")||"";
+    if(r.ok&&/image\//.test(ct)){return {tag:'<span class="ok">OK</span>',url:URL.createObjectURL(await r.blob())}}
+    var tx=await r.text();
+    try{var j=JSON.parse(tx);var d=j.data&&j.data[0];if(r.ok&&d&&d.b64_json)return {tag:"OK",url:"data:image/png;base64,"+d.b64_json};if(r.ok&&d&&d.url)return {tag:"OK",url:d.url}}catch(e){}
+    return {tag:"HTTP "+r.status,msg:tx.slice(0,600)};
+  }catch(e){return {tag:"Network/CORS error",msg:String(e)}}
+}
+$("go").onclick=async function(){
+  var f=$("f").files[0];if(!f){$("st").textContent="Pehle photo chuno";return}
+  var ms=[].slice.call(document.querySelectorAll(".mc:checked")).map(function(x){return x.value});
+  $("go").disabled=true;$("out").innerHTML="";
+  for(var i=0;i<ms.length;i++){$("st").textContent=ms[i]+" ("+(i+1)+"/"+ms.length+")...";var t=Date.now();var r=await one(ms[i],f,$("p").value,$("k").value.trim());show(ms[i],r,Date.now()-t)}
+  $("st").textContent="Ho gaya. Screenshot bhej do.";$("go").disabled=false;
+};
+</script></body></html>
